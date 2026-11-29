@@ -272,6 +272,7 @@ class ProfRevisionHardV0_3_4IKEnvCfg(ProfRevisionV0_3_4EnvCfg):
     events: ProfRevisionHardV0_3_4IKEventsCfg = ProfRevisionHardV0_3_4IKEventsCfg()
     target_workspace_inset_m: float = .02
     target_spawn_extra_inset_m: float = .06
+    target_box_debug_vis: bool = True
 
     def __post_init__(self):
         import math
@@ -295,3 +296,10 @@ class ProfRevisionHardV0_3_4IKEnvCfg(ProfRevisionV0_3_4EnvCfg):
             raise ValueError('hand_drive_bounds must contain six normalized intervals')
         if not math.isfinite(p['hand_self_clearance_m']) or p['hand_self_clearance_m'] < 0:
             raise ValueError('hand_self_clearance_m must be finite and nonnegative')
+        exterior = p['outside_x_bounds']
+        if (len(exterior) != 2 or not all(math.isfinite(v) for v in exterior)
+                or not .2 < exterior[0] < exterior[1]
+                or not 0 <= p['outside_y_min_m'] < min(-p['front_y_bounds'][0], p['front_y_bounds'][1])
+                or not 0 < p['outside_fraction'] < 1 or p['base_front_margin_m'] <= 0
+                or not math.isfinite(p['max_initial_condition']) or p['max_initial_condition'] <= 1):
+            raise ValueError('Invalid fixed exterior hand start window or IK quality limit')

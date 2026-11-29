@@ -17,6 +17,7 @@ def initialize_wide_geometry(env, env_ids):
     initialize_fast_geometry(env, env_ids, layout_class=partial(
         ProfRevisionWideLayout, workspace_inset=env.cfg.target_workspace_inset_m,
         spawn_extra_inset=env.cfg.target_spawn_extra_inset_m))
+    env._fast_layout.failure_directory = getattr(env.cfg, 'log_dir', None)
 
 
 def _snapshot(env, ids, local, yaw, active, shelf_state, *, hard=False):
@@ -125,8 +126,13 @@ def reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.02,
         env._reset_diagnostics['Reset/layout_rank_retries'] = float(env._fast_layout.last_retries)
     elif hasattr(env._fast_layout, 'workspace_inset'):
         env._reset_diagnostics['Reset/layout_rank_retries'] = float(env._fast_layout.last_retries)
+        env._reset_diagnostics['Reset/layout_refined_fraction'] = env._fast_layout.last_fallback_count/len(ids)
+        env._reset_diagnostics['Reset/layout_refined_attempts'] = float(env._fast_layout.last_refined_attempts)
+        env._reset_diagnostics['Reset/layout_cell_size_m'] = env._fast_layout.last_refined_cell_size
     if ik_params.get('initial_pose_mode') in ('front_area', 'shelf_area_v1'):
         env._reset_diagnostics.update(env._initial_pose_metrics)
+        if ik_params.get('coupled_hand_spawn', False):
+            env._reset_diagnostics['Reset/layout_resamples'] = env._initial_pose_metrics['Reset/hand_command_resamples']
 
 
 def reset_hard_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.02,

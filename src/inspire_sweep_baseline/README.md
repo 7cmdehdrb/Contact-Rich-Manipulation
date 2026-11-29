@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-11-29 추가 후속: **Hard-v0_3_4-IK 외부 시작 확률20%**(내부80%). 타겟의 실제 크기·자세를 따라가는 주황색 Bounding Box를 렌더링 시 표시하며 충돌·질량은 추가하지 않는다. 내부24/외부6을 사선·Top View로 촬영했다. [현재 계약·사진·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-29_prof_revision_hard_v0_3_4_ik_hand_aware_spawn.md).
+
+2026-11-29 후속: Hard-v0_3_4-IK는 **실제 손·타겟·목표의 hull과 손 크기를 고려해 장애물 접근 간섭을 억제**한다. 고정 외부 시작창과 내부창을 혼합하고 손 전체의 베이스 앞 경계 및 IK 품질을 검사한다. 장애물 개수는 유지하며 불가능한 조합만 재선정한다. 실제64환경·논리10,240장면·PPO 재개1회 통과. [현행 영역·검증·영향](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-29_prof_revision_hard_v0_3_4_ik_hand_aware_spawn.md).
+
+2026-11-29: Hard-v0_3_4-IK의 기본5mm 배치 실패에만2.5/1.25mm 격자 복구를 적용했다. 기존 command/count/선택ID/안전여유를 유지하며 실패 재현자료와reset 계측을 추가했다. 오류기하GPU256행·실제64환경reset/부분/자동reset·model14400 재개PPO1회 통과. [변경·검증·재개](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-29_prof_revision_hard_v0_3_4_ik_adaptive_reset.md).
+
 2026-11-28 후속: Hard-v0_3_4-IK의 **초기 타겟 영역만 각 변6cm씩 추가 축소**했다. 반지름4cm 기준 중심 X±6/Y±36cm, 물체 표면–선반 테두리 최소10cm다. 목표 영역은 X±12/Y±42cm로 유지한다. 관련26검사·실제384초기화 통과. [변경·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-28_prof_revision_hard_v0_3_4_ik_implementation.md#후속--초기-타겟-스폰-영역-축소).
 
 2026-11-28: **Hard-v0_3_4-IK 추가**. `Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK`는 v0_3_4의 보상/관측/제어/종료를 상속하고 물체·목표 영역, IK 손 위치·방향·굽힘을 확대한다. 목표 최소6cm~안전 경계, 원통 타겟·장애물0–6개, 초기 충돌 검사와 손 제어 상태 동기화. 실제 밀기 경로+시작 접근 공간을 확보한다. 실제64환경 reset/step·PPO1회 및204,800장면 기하/IK 검사 통과. [계약·학습](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_REVISION_V0.md#prof-revision-hard-v0_3_4-ik) · [구현·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-28_prof_revision_hard_v0_3_4_ik_implementation.md).

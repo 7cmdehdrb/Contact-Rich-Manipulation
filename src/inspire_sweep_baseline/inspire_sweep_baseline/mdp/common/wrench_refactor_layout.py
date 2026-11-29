@@ -179,18 +179,24 @@ class CircleResetLayout:
         return sample_commands(self.bounds[ids, 0], generator, **command_params)
 
     @torch.no_grad()
-    def sample(self, ids, generator, **command_params):
+    def sample(self, ids, generator, *, plan=None, return_complete=False, **command_params):
         bounds = self.bounds[ids]
         n, device = len(ids), bounds.device
-        target, goal = self.sample_commands(ids, generator, **command_params)
-        requested = torch.randint(0, 7, (n,), device=device, generator=generator)
-        selected = torch.rand((n, 16), device=device, generator=generator).argsort(-1)[:, :6] + 1
+        if plan is None:
+            target, goal = self.sample_commands(ids, generator, **command_params)
+            requested = torch.randint(0, 7, (n,), device=device, generator=generator)
+            selected = torch.rand((n, 16), device=device, generator=generator).argsort(-1)[:, :6] + 1
+        else:
+            target, goal, requested, selected, draws = plan
+            if tuple(v.shape for v in plan) != ((n, 2), (n, 2), (n,), (n, 6), (n, 6, 4)):
+                raise ValueError('Invalid fixed circle reset plan')
         radii = self.expanded[ids[:, None], selected]
         # Sort only the selected N IDs; unused candidates must not displace them.
         eligible = torch.arange(6, device=device)[None] < requested[:, None]
         order = torch.where(eligible, radii, -1.).argsort(dim=-1, descending=True, stable=True)
         selected, radii = selected.gather(1, order), radii.gather(1, order)
-        draws = torch.rand((n, 6, 4), device=device, generator=generator)
+        if plan is None:
+            draws = torch.rand((n, 6, 4), device=device, generator=generator)
         local = bounds.new_zeros(n, 17, 3)
         local[..., 2] = 50. + 2. * torch.arange(17, device=device)
         local[:, 0, :2], local[:, 0, 2] = target, self.spawn_z[ids, 0]
@@ -218,8 +224,14 @@ class CircleResetLayout:
             rows = working[begin:begin + batch_size]
             red = self.red_distance(self.cells, target[rows] + off[rows], goal[rows] + off[rows])
             if selector is not None:
-                choice = selector(self.cells, self.boundary, red, self.expanded[ids[rows], 0],
-                                  radii[rows], requested[rows], draws[rows], self.cell_margin, self.cell_size)
+                context_selector = getattr(self, 'select_cells_with_context', None)
+                if context_selector is None:
+                    choice = selector(self.cells, self.boundary, red, self.expanded[ids[rows], 0],
+                                      radii[rows], requested[rows], draws[rows], self.cell_margin, self.cell_size)
+                else:
+                    choice = context_selector(self.cells, self.boundary, red, self.expanded[ids[rows], 0],
+                        radii[rows], requested[rows], draws[rows], self.cell_margin, self.cell_size,
+                        start=target[rows]+off[rows], goal=goal[rows]+off[rows], generator=generator, rows=rows)
                 complete[rows] = choice.complete
                 failed_slot[rows] = choice.failed_slot
                 # Each selected object ID is distinct, so scatter all six slots
@@ -229,6 +241,8 @@ class CircleResetLayout:
                 row_ids = rows[:, None]
                 env_ids = ids[rows, None]
                 centers = self.cells[choice.indices] + (draw[..., 1:3] - .5) * self.cell_size
+                if hasattr(choice, 'centers'):
+                    centers = choice.centers
                 angle = draw[..., 3] * (2 * math.pi) - math.pi
                 offset = self.offset[env_ids, object_ids]
                 rotated = torch.stack((angle.cos() * offset[..., 0] - angle.sin() * offset[..., 1],
@@ -271,12 +285,23 @@ class CircleResetLayout:
                 torch.sum((self.cells[None] - centers[:, None]).square(), dim=-1, out=distance)
                 distance.masked_fill_(~enabled[:, None], float('inf'))
                 distances.append(distance)
+        if return_complete:
+            return local, yaw, active, goal-target, requested, complete
         if not bool(complete.all()):
             bad = ~complete
-            raise RuntimeError('Circle reset has no certified free cell: ' + str(dict(
+            failure = dict(
                 env_ids=ids[bad].cpu().tolist(), requested=requested[bad].cpu().tolist(),
                 selected=selected[bad].cpu().tolist(), radii=radii[bad].cpu().tolist(),
                 target=target[bad].cpu().tolist(), goal=goal[bad].cpu().tolist(),
                 failed_slot=failed_slot[bad].cpu().tolist(), partial_roots=local[bad].cpu().tolist(),
-                seed=generator.initial_seed())))
+                seed=generator.initial_seed())
+            recorder = getattr(self, 'record_layout_failure', None)
+            if recorder is not None:
+                failure['failure_dump'] = recorder(dict(
+                    env_ids=ids, failed=bad, bounds=bounds, spawn_z=self.spawn_z[ids],
+                    offset=self.offset[ids], expanded=self.expanded[ids],
+                    selected=selected, radii=radii, requested=requested, target=target, goal=goal,
+                    draws=draws, partial_roots=local, failed_slot=failed_slot,
+                    seed=generator.initial_seed(), rng_after=generator.get_state()))
+            raise RuntimeError('Circle reset has no certified free cell: ' + str(failure))
         return local, yaw, active, goal - target, requested

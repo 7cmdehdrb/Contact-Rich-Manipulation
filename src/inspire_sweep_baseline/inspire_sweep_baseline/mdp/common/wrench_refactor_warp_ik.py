@@ -144,6 +144,7 @@ def solve_kernel(target: wp.array(dtype=wp.vec3), rotation: wp.array(dtype=wp.ve
 class WarpResetArmIK:
     def __init__(self, chain):
         wp.init()
+        self.chain = chain
         self.device = chain.offset_pos.device
         # Owned tensors keep Warp views alive for the entire solver lifetime.
         self.frames = [torch.stack([j[k] for j in chain.joints]).contiguous() for k in range(4)]

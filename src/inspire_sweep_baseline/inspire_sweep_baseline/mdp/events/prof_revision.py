@@ -47,4 +47,6 @@ class ProfRevisionHardV0_3_4IKEventsCfg(ProfRevisionV0_3_3IKV1EventsCfg):
         self.object_spawn.params['ik_params'].update(
             front_y_bounds=(-.45, .45), orientation_bounds_deg=(10., 5., 15.), max_tilt_deg=10.,
             hand_drive_bounds=((0., .3), (0., .55), (0., .55), (0., .55), (0., .5), (0., .15)),
-            hand_self_clearance_m=.002)
+            hand_self_clearance_m=.002, coupled_hand_spawn=True,
+            outside_x_bounds=(.25, .50), outside_y_min_m=.12, outside_fraction=.2,
+            base_front_margin_m=.05, max_initial_condition=80.)

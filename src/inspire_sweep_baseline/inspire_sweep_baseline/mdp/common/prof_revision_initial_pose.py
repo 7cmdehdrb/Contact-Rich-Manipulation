@@ -182,6 +182,259 @@ def inside_red_polygon(points, start, goal):
     return torch.where(area > 1e-10, inside, degenerate) & (points.abs() < points.new_tensor([.195, .495])).all(-1)
 
 
+def hand_start_candidates(base_x, outside, generator, params, count=8):
+    """Fixed shelf/front windows, with two off-center exterior lateral bands."""
+    draw = torch.rand((len(base_x), count, 3), device=base_x.device, generator=generator)
+    inner_x, outer_x = params['initial_x_bounds'], params['outside_x_bounds']
+    y = params['front_y_bounds']
+    low_x = torch.where(outside, base_x.new_full(base_x.shape, outer_x[0]),
+                         base_x.new_full(base_x.shape, inner_x[0]))+.001
+    high_x = torch.where(outside, base_x.new_full(base_x.shape, outer_x[1]),
+                          base_x.new_full(base_x.shape, min(inner_x[1], .2)))-.001
+    high_x = torch.minimum(high_x, base_x-params['base_front_margin_m'])
+    if bool((high_x <= low_x).any()):
+        raise ValueError('Hand start window must stay in front of the robot base')
+    x = low_x[:, None]+draw[..., 0]*(high_x-low_x)[:, None]
+    inside_y = y[0]+.001+draw[..., 1]*(y[1]-y[0]-.002)
+    magnitude = params['outside_y_min_m']+draw[..., 1]*(min(-y[0], y[1])-.001-params['outside_y_min_m'])
+    outside_y = torch.where(draw[..., 2] < .5, -magnitude, magnitude)
+    return torch.stack((x, torch.where(outside[:, None], outside_y, inside_y)), -1)
+
+
+def swept_hand_shelf_clear(low, high, eef, target, goal, shelf_low, shelf_high, margin=.003):
+    """SAT for the hand AABB translated over the three-point hull vs shelf.
+
+    Fixed hand height/posture; test Z separation and the complete five-axis
+    triangle/rectangle SAT, including degenerate collinear approach paths.
+    """
+    center, half = (low+high)/2, (high-low)/2
+    relative = center[:, :2]-eef[:, :2]
+    vertices = torch.stack((center[:, :2], target+relative, goal+relative), 1)
+    shelf_center, shelf_half = (shelf_low[:, :2]+shelf_high[:, :2])/2, (shelf_high[:, :2]-shelf_low[:, :2])/2
+    separate = ((high[:, 2, None]+margin <= shelf_low[None, :, 2])
+                | (low[:, 2, None]-margin >= shelf_high[None, :, 2]))
+    edges = vertices.roll(-1, 1)-vertices
+    axes = [center.new_tensor([1., 0.]).expand(len(center), -1),
+            center.new_tensor([0., 1.]).expand(len(center), -1)]
+    axes += [torch.stack((-edge[:, 1], edge[:, 0]), -1) for edge in edges.unbind(1)]
+    for axis in axes:
+        norm = axis.norm(dim=-1)
+        projection = (vertices*axis[:, None]).sum(-1)
+        hand_radius = (half[:, :2]*axis.abs()).sum(-1)+margin*norm
+        board_center = (shelf_center[None]*axis[:, None]).sum(-1)
+        board_radius = (shelf_half[None]*axis[:, None].abs()).sum(-1)
+        gap = ((projection.amax(-1)+hand_radius)[:, None] <= board_center-board_radius)
+        gap |= ((projection.amin(-1)-hand_radius)[:, None] >= board_center+board_radius)
+        separate |= gap & (norm[:, None] > 1e-10)
+    return separate.all(-1)
+
+
+@torch.no_grad()
+def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat,
+                      shelf_pos, shelf_quat, default_quat, params, outside):
+    """Choose the hand BEFORE clutter, rejecting singular and rear-base poses."""
+    from .wrench_refactor_ik import initial_pose_quality
+    if not hasattr(env, '_initial_pose_collision'):
+        env._initial_pose_collision = RobotCollisionModel(env)
+        env._initial_pose_rng = torch.Generator(device=env.device).manual_seed(int(env.cfg.seed or 0)+4319)
+    model, rng = env._initial_pose_collision, env._initial_pose_rng
+    if not hasattr(env, '_initial_hand_randomizer'):
+        env._initial_hand_randomizer = InitialHandRandomizer(env, model)
+    sampler = env._initial_hand_randomizer
+    n, k = len(ids), 8
+    base_local = quat_apply_inverse(shelf_quat, base_pos-shelf_pos)
+    rotation = quat_mul(quat_conjugate(shelf_quat), base_quat)
+    bounds = env._revision_bounds_t[ids, 0]
+    offset = bounds.mean(-2)
+    offset = torch.stack((offset[:, 1], -offset[:, 0], offset[:, 2]), -1)
+    target_center = target+offset
+    half = (bounds[:, 1]-bounds[:, 0])/2
+    half = half[:, [1, 0, 2]]
+    pending = torch.arange(n, device=target.device)
+    result = dict(pose=torch.zeros_like(target), angles=target.new_zeros(n, 6),
+        pe=target.new_zeros(n), re=target.new_zeros(n), condition=target.new_zeros(n),
+        quat=target.new_zeros(n, 4), hand=target.new_zeros(n, len(sampler.hand_ids)),
+        drive=target.new_zeros(n, 6), rpy=target.new_zeros(n, 3))
+    tested = 0
+    # A geometrically impossible goal should reach command recovery promptly,
+    # rather than paying 256 IK/FK candidates for every hand proposal.
+    for batch in range(8):
+        if not len(pending):
+            break
+        pids = ids[pending]
+        def expand(t):
+            return t[pending, None].expand(-1, k, *t.shape[1:]).flatten(0, 1).contiguous()
+        xy = hand_start_candidates(base_local[pending, 0], outside[pending], rng, params, k)
+        poses = default_local[pending, None].expand(-1, k, -1).clone()
+        poses[..., :2] = xy
+        poses[..., 2] += (2*torch.rand((len(pending), k), device=target.device, generator=rng)-1)*params['height_jitter']
+        world = expand(shelf_pos)+quat_apply(expand(shelf_quat), poses.flatten(0, 1))
+        desired = quat_apply_inverse(expand(base_quat), world-expand(base_pos))
+        quat, hand, drive, rpy, tilt, self_clear = sampler.sample(expand(default_quat), expand(base_quat), expand(shelf_quat), rng, params)
+        initial = env._fast_initial[pids, None].expand(-1, k, -1).flatten(0, 1).contiguous()
+        limits = env._fast_limits[pids, None].expand(-1, k, -1, -1).flatten(0, 1).contiguous()
+        angles, valid, pe, re = env._fast_ik.solve(desired, quat, initial, limits)
+        quality, condition, _ = initial_pose_quality(env._fast_ik.chain, angles, limits,
+            max_condition=params['max_initial_condition'], joint_margin=.05)
+        joints = env.scene['robot'].data.default_joint_pos[pids, None].expand(-1, k, -1).flatten(0, 1).clone()
+        joints[:, env._goal_reset_arm_ids], joints[:, sampler.hand_ids] = angles, hand
+        low, high = model.boxes(joints, expand(base_local), expand(rotation))
+        active = torch.ones((len(joints), 1), device=target.device, dtype=torch.bool)
+        clear = model.clear_boxes(low, high, expand(target_center-half)[:, None], expand(target_center+half)[:, None], active)
+        lane = model.lane_clear(low, high, expand(target_center[:, :2]), expand(goal+offset[:, :2]), expand(half[:, :2].norm(dim=-1)))
+        # Check the whole hand, including tactile mounts, against the base plane.
+        hand_low, hand_high = low[:, model.hand_boxes].amin(1), high[:, model.hand_boxes].amax(1)
+        shelf_transit = swept_hand_shelf_clear(hand_low, hand_high, poses.flatten(0, 1),
+            expand(target_center[:, :2]), expand(goal+offset[:, :2]), model.shelf_low, model.shelf_high)
+        front = ((hand_high[:, 0] <= expand(base_local)[:, 0]-params['base_front_margin_m'])
+                 & (hand_low[:, 0] >= -.195))
+        exterior = ~expand(outside) | (hand_low[:, 0] >= .205)
+        valid &= quality & tilt & self_clear & clear & lane & front & exterior & shelf_transit
+        valid = valid.view(-1, k)
+        found, first = valid.any(-1), valid.long().argmax(-1)
+        rows, selected = pending[found], first[found]
+        values = dict(pose=poses, angles=angles, pe=pe, re=re, condition=condition,
+                      quat=quat, hand=hand, drive=drive, rpy=rpy)
+        for name, value in values.items():
+            result[name][rows] = value.reshape(len(pending), k, *result[name].shape[1:])[found, selected]
+        tested += len(pending)*k
+        pending = pending[~found]
+    result['complete'] = torch.ones(n, device=target.device, dtype=torch.bool)
+    result['complete'][pending] = False
+    for name, key in (('_initial_pose_selected_quat_base', 'quat'), ('_initial_pose_hand_targets', 'hand'),
+                      ('_initial_pose_hand_drive', 'drive'), ('_initial_pose_rpy', 'rpy')):
+        if not hasattr(env, name):
+            setattr(env, name, target.new_zeros(env.num_envs, result[key].shape[-1]))
+        getattr(env, name)[ids[result['complete']]] = result[key][result['complete']]
+    joints = env.scene['robot'].data.default_joint_pos[ids].clone()
+    joints[:, env._goal_reset_arm_ids], joints[:, sampler.hand_ids] = result['angles'], result['hand']
+    low, high = model.boxes(joints, base_local, rotation)
+    hand_low, hand_high = low[:, model.hand_boxes].amin(1), high[:, model.hand_boxes].amax(1)
+    arm_low, arm_high = low[:, ~model.hand_boxes], high[:, ~model.hand_boxes]
+    obstacle_bounds = env._revision_bounds_t[ids]
+    bottom = (env._refactor_spawn_z[ids]+obstacle_bounds[..., 0, 2]).amin(-1)
+    top = (env._refactor_spawn_z[ids]+obstacle_bounds[..., 1, 2]).amax(-1)
+    reservation = dict(eef=result['pose'][:, :2], hand_center=(hand_low[:, :2]+hand_high[:, :2])/2,
+        hand_half=(hand_high[:, :2]-hand_low[:, :2])/2,
+        robot_low=arm_low[..., :2], robot_high=arm_high[..., :2],
+        robot_enabled=(arm_high[..., 2]+.003 >= bottom[:, None]) & (arm_low[..., 2]-.003 <= top[:, None]))
+    result['tested'] = tested
+    return result, reservation
+
+
+@torch.no_grad()
+def sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat, shelf_pos,
+                            shelf_quat, default_quat, params, command_params):
+    """Joint hand/clutter search; preserve population and obstacle yaw.
+
+    Four hand proposals share each command. Only still-infeasible rows redraw
+    target/goal within the SAME configured domains, at most 31 times. Full
+    hand transit plus long goals can otherwise leave no six-body solution.
+    """
+    layout, rng = env._fast_layout, env._revision_layout_rng
+    n, device = len(ids), default_local.device
+    target, goal = layout.sample_commands(ids, rng, **command_params)
+    requested = torch.randint(0, 7, (n,), device=device, generator=rng)
+    selected = torch.rand((n, 16), device=device, generator=rng).argsort(-1)[:, :6]+1
+    draws = torch.rand((n, 6, 4), device=device, generator=rng)
+    plan = target, goal, requested, selected, draws
+    outside = torch.rand(n, device=device, generator=env._goal_reset_rng) < params['outside_fraction']
+    target3 = torch.cat((target, layout.spawn_z[ids, 0, None]), -1)
+    pending = torch.arange(n, device=device)
+    local = default_local.new_zeros(n, 17, 3)
+    yaw = default_local.new_zeros(n, 17)
+    active = torch.zeros((n, 17), device=device, dtype=torch.bool)
+    desired, angles = torch.zeros_like(default_local), default_local.new_zeros(n, 6)
+    pe, re, condition = (default_local.new_zeros(n) for _ in range(3))
+    refined = torch.zeros(n, device=device, dtype=torch.bool)
+    attempts = candidates = command_resamples = 0
+    finest, rank_retries = layout.cell_size, 0
+    reservation_all = None
+    layout_rng_before = rng.get_state().clone()
+    pose_rng_before = env._initial_pose_rng.get_state().clone() if hasattr(env, '_initial_pose_rng') else None
+    initial_plan = tuple(value.clone() for value in plan)
+    previous_budget = getattr(layout, 'refinement_budget', None)
+    try:
+        for attempt in range(128):
+            pose, reservation = select_hand_start(env, ids[pending], target3[pending], goal[pending],
+                default_local[pending], base_pos[pending], base_quat[pending], shelf_pos[pending],
+                shelf_quat[pending], default_quat[pending], params, outside[pending])
+            candidates += pose['tested']
+            ready = pose['complete'].nonzero().flatten()
+            complete = torch.zeros(len(pending), device=device, dtype=torch.bool)
+            if len(ready):
+                layout.hand_reservation = {key: value[ready] for key, value in reservation.items()}
+                # Try another hand before spending the full fine-grid budget.
+                layout.refinement_budget = 8 if attempt < 127 else 256
+                placed = layout.sample(ids[pending[ready]], rng,
+                    plan=tuple(v[pending[ready]] for v in plan), return_complete=True)
+                roots, rotations, mask, _, _, packed = placed
+                complete[ready] = packed
+                refined[pending[ready]] |= layout.last_refined_rows
+                attempts += layout.last_refined_attempts
+                finest, rank_retries = min(finest, layout.last_refined_cell_size), max(rank_retries, layout.last_retries)
+                found = pending[ready[packed]]
+                local[found], yaw[found], active[found] = roots[packed], rotations[packed], mask[packed]
+                for output, key in ((desired, 'pose'), (angles, 'angles'), (pe, 'pe'), (re, 're'), (condition, 'condition')):
+                    output[found] = pose[key][ready[packed]]
+            if reservation_all is None:
+                reservation_all = {k: v.new_zeros(n, *v.shape[1:]) for k, v in reservation.items()}
+            for key, value in reservation.items():
+                reservation_all[key][pending[complete]] = value[complete]
+            pending = pending[~complete]
+            if not len(pending):
+                break
+            if (attempt+1) % 4 == 0 and attempt < 127:
+                # Conditioning the three-point arrangement on feasibility is
+                # necessary; count/IDs/radii/yaw are never silently reduced.
+                new_target, new_goal = layout.sample_commands(ids[pending], rng, **command_params)
+                target[pending], goal[pending] = new_target, new_goal
+                target3[pending, :2] = new_target
+                command_resamples += len(pending)
+        if len(pending):
+            raise RuntimeError('Hand-aware obstacle packing budget exhausted: '+str(ids[pending].tolist()))
+    except RuntimeError as error:
+        from pathlib import Path
+        from time import time_ns
+        path = Path(layout.failure_directory or 'outputs/circle_layout_failures')/f'hand_scene_failure_{time_ns()}.pt'
+        collision = getattr(env, '_initial_pose_collision', None)
+        payload = dict(env_ids=ids, pending=pending, plan=plan, initial_plan=initial_plan, outside=outside,
+            bounds=layout.bounds[ids], spawn_z=layout.spawn_z[ids], params=params,
+            command_params=command_params, layout_rng_before=layout_rng_before,
+            layout_rng_after=rng.get_state(), pose_rng_after=getattr(env, '_initial_pose_rng', rng).get_state(),
+            pose_rng_before=pose_rng_before, reservation=layout.hand_reservation, message=str(error),
+            default_local=default_local, base_pos=base_pos, base_quat=base_quat,
+            shelf_pos=shelf_pos, shelf_quat=shelf_quat, default_quat=default_quat,
+            pose=locals().get('pose'), model=None if collision is None else {
+                key: getattr(collision, key) for key in ('paths', 'frames', 'center', 'half',
+                    'links', 'hand_boxes', 'shelf_low', 'shelf_high')})
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            torch.save(payload, path)
+        except OSError as dump_error:
+            raise RuntimeError(str(error)+f'; replay_dump_error={dump_error}') from error
+        raise RuntimeError(str(error)+f'; replay_dump={path}') from error
+    finally:
+        layout.hand_reservation = None
+        if previous_budget is not None:
+            layout.refinement_budget = previous_budget
+        elif hasattr(layout, 'refinement_budget'):
+            del layout.refinement_budget
+    if not hasattr(env, '_hand_spawn_reservation'):
+        env._hand_spawn_reservation = {key: v.new_zeros(env.num_envs, *v.shape[1:]) for key, v in reservation_all.items()}
+        env._hand_spawn_outside = torch.zeros(env.num_envs, device=device, dtype=torch.bool)
+    for key, value in reservation_all.items():
+        env._hand_spawn_reservation[key][ids] = value
+    env._hand_spawn_outside[ids] = outside
+    layout.last_fallback_count, layout.last_refined_attempts = int(refined.sum()), attempts
+    layout.last_refined_cell_size, layout.last_retries = finest, rank_retries
+    env._initial_pose_metrics = {'Reset/pose_candidates': candidates/n,
+        'Reset/hand_scene_rounds': attempt+1., 'Reset/hand_outside_fraction': outside.float().mean(),
+        'Reset/initial_condition_max': condition.max(), 'Reset/ik_attempts': candidates/n,
+        'Reset/hand_command_resamples': command_resamples/n}
+    return local, yaw, active, goal-target, requested, desired, angles, pe, re
+
+
 class RobotCollisionModel:
     """Cache USD joint frames and every enabled link collision box once.
 

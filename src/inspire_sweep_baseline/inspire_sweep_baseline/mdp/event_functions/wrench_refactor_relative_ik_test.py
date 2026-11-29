@@ -256,14 +256,6 @@ def fast_reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.
     if key != env._fast_geometry_key:
         raise RuntimeError('Fast geometry changed after startup; rebuild the environment')
     _prepare_fast_ik(env)
-    local, yaw, active, delta, requested = env._fast_layout.sample(
-        ids, env._revision_layout_rng, spawn_radius=spawn_radius, edge_clearance=edge_clearance,
-        excluded_x_half_angle=excluded_x_half_angle, min_goal_distance=min_goal_distance,
-        max_goal_distance=max_goal_distance)
-    if inactive_positions is not None:
-        if inactive_positions.shape != local.shape or inactive_positions.device != local.device:
-            raise ValueError('Inactive parking must match selected shelf-frame positions [B,17,3]')
-        local = torch.where(active[..., None], local, inactive_positions)
     robot, shelf, objects = env.scene['robot'], env.scene['shelf'], env.scene['object_collection']
     shelf_state = shelf.data.default_root_state[ids].clone()
     root_state = robot.data.default_root_state[ids].clone()
@@ -275,12 +267,31 @@ def fast_reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.
     default_pos, default_quat = (v[ids] for v in env._fast_default_eef)
     default_local = quat_apply_inverse(shelf_quat, base_pos + quat_apply(base_quat, default_pos) - shelf_pos)
     default_local[:, 2] += ik_params['height_offset']
-    sweep_local = torch.cat((delta, delta.new_zeros(len(ids), 1)), -1)
-    desired_local = sample_initial_eef(local[:, 0], sweep_local, default_local, env._goal_reset_rng,
-        ik_params['front_clearance'], ik_params['lateral_offset'], ik_params['height_jitter'])
-    desired_world = shelf_pos + quat_apply(shelf_quat, desired_local)
-    desired_base, _ = subtract_frame_transforms(base_pos, base_quat, desired_world)
-    if ik_params.get('initial_pose_mode') in ('front_area', 'shelf_area_v1'):
+    if ik_params.get('coupled_hand_spawn', False):
+        from ..common.prof_revision_initial_pose import sample_hand_aware_scene
+        local, yaw, active, delta, requested, desired_local, angles, pe, re = sample_hand_aware_scene(
+            env, ids, default_local, base_pos, base_quat, shelf_pos, shelf_quat, default_quat,
+            ik_params, dict(spawn_radius=spawn_radius, edge_clearance=edge_clearance,
+                excluded_x_half_angle=excluded_x_half_angle, min_goal_distance=min_goal_distance,
+                max_goal_distance=max_goal_distance))
+        sweep_local = torch.cat((delta, delta.new_zeros(len(ids), 1)), -1)
+        desired_world = shelf_pos+quat_apply(shelf_quat, desired_local)
+        default_quat = env._initial_pose_selected_quat_base[ids]
+    else:
+        local, yaw, active, delta, requested = env._fast_layout.sample(
+            ids, env._revision_layout_rng, spawn_radius=spawn_radius, edge_clearance=edge_clearance,
+            excluded_x_half_angle=excluded_x_half_angle, min_goal_distance=min_goal_distance,
+            max_goal_distance=max_goal_distance)
+        sweep_local = torch.cat((delta, delta.new_zeros(len(ids), 1)), -1)
+        desired_local = sample_initial_eef(local[:, 0], sweep_local, default_local, env._goal_reset_rng,
+            ik_params['front_clearance'], ik_params['lateral_offset'], ik_params['height_jitter'])
+        desired_world = shelf_pos+quat_apply(shelf_quat, desired_local)
+        desired_base, _ = subtract_frame_transforms(base_pos, base_quat, desired_world)
+    if inactive_positions is not None:
+        if inactive_positions.shape != local.shape or inactive_positions.device != local.device:
+            raise ValueError('Inactive parking must match selected shelf-frame positions [B,17,3]')
+        local = torch.where(active[..., None], local, inactive_positions)
+    if not ik_params.get('coupled_hand_spawn', False) and ik_params.get('initial_pose_mode') in ('front_area', 'shelf_area_v1'):
         from ..common.prof_revision_initial_pose import select_initial_pose
         desired_local, angles, pe, re = select_initial_pose(
             env, ids, local, yaw, active, sweep_local, default_local, desired_local,
@@ -288,7 +299,7 @@ def fast_reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.
         desired_world = shelf_pos + quat_apply(shelf_quat, desired_local)
         if 'orientation_bounds_deg' in ik_params:
             default_quat = env._initial_pose_selected_quat_base[ids]
-    else:
+    elif not ik_params.get('coupled_hand_spawn', False):
         angles, valid, pe, re = env._fast_ik.solve(desired_base, default_quat,
                                                  env._fast_initial[ids], env._fast_limits[ids])
         if not bool(valid.all()):

@@ -60,6 +60,189 @@ class ProfRevisionWideLayout(CircleResetLayout):
         # Use its true conservative radius while retaining all clearance terms.
         self.radius[:, 0] = ((bounds[:, 0, 1, :2]-bounds[:, 0, 0, :2])/2).amax(-1)
         self.expanded[:, 0] = self.radius[:, 0]+clearance
+        self._refined_grids = {}
+        self.failure_directory = None
+        self.hand_reservation = None
+
+    @staticmethod
+    def triangle_distance(points, a, b, c):
+        """Distance to the closed triangle, including a segment/point hull."""
+        minimum = points.new_full((len(a), len(points)), float('inf'))
+        positive = torch.ones_like(minimum, dtype=torch.bool)
+        negative = positive.clone()
+        for start, end in ((a, b), (b, c), (c, a)):
+            delta, offset = end-start, points[None]-start[:, None]
+            t = ((offset*delta[:, None]).sum(-1)/delta.square().sum(-1).clamp_min(1e-20)[:, None]).clamp(0, 1)
+            minimum = torch.minimum(minimum, (offset-t[..., None]*delta[:, None]).norm(dim=-1))
+            cross = delta[:, 0, None]*offset[..., 1]-delta[:, 1, None]*offset[..., 0]
+            positive &= cross >= 0
+            negative &= cross <= 0
+        area = ((b[:, 0]-a[:, 0])*(c[:, 1]-a[:, 1])-(b[:, 1]-a[:, 1])*(c[:, 0]-a[:, 0])).abs()
+        return torch.where((positive | negative) & (area[:, None] > 1e-12), 0., minimum)
+
+    def obstacle_distance(self, points, start, goal, target_radius, rows):
+        """Circle clearance outside the hand/start/goal hull and initial arm.
+
+        Three overlapping disks enclose the FK hand's entire projected AABB.
+        Translating each disk over the three-point convex hull certifies both
+        approach and push and the region between them, not just a thin line.
+        The returned value uses the parent's target-radius distance convention.
+        """
+        if self.hand_reservation is None:
+            return self.approach_and_lane_distance(points, start, goal)
+        reservation = {key: value[rows] for key, value in self.hand_reservation.items()}
+        # The target itself still reserves its existing swept disk.
+        red = self.triangle_distance(points, start, goal, start)
+        half = reservation['hand_half']
+        major = half.argmax(-1)
+        sliced = half.clone()
+        sliced.scatter_(1, major[:, None], half.gather(1, major[:, None])/3)
+        radius = sliced.norm(dim=-1)+.003
+        for fraction in (-2/3, 0., 2/3):
+            offset = torch.zeros_like(half)
+            offset.scatter_(1, major[:, None], fraction*half.gather(1, major[:, None]))
+            origin = reservation['hand_center']+offset
+            relative = origin-reservation['eef']
+            distance = self.triangle_distance(points, origin, start+relative, goal+relative)
+            red = torch.minimum(red, distance-radius[:, None]+target_radius[:, None])
+        for box in range(reservation['robot_low'].shape[1]):
+            low, high = reservation['robot_low'][:, box], reservation['robot_high'][:, box]
+            delta = torch.maximum(low[:, None]-points[None], points[None]-high[:, None]).clamp_min(0.)
+            distance = delta.norm(dim=-1)-.003+target_radius[:, None]
+            red = torch.minimum(red, torch.where(reservation['robot_enabled'][:, box, None], distance, torch.inf))
+        return red
+
+    def _refined_grid(self, cell_size):
+        """Allocate smaller certification cells only after the fast path fails."""
+        if cell_size not in self._refined_grids:
+            with torch.inference_mode(False):
+                x = (torch.arange(round(.4/cell_size), device=self.bounds.device,
+                                  dtype=self.bounds.dtype)+.5)*cell_size-.2
+                y = (torch.arange(round(1./cell_size), device=self.bounds.device,
+                                  dtype=self.bounds.dtype)+.5)*cell_size-.5
+                points = torch.cartesian_prod(x, y)
+                boundary = torch.minimum(.2-points[:, 0].abs(), .5-points[:, 1].abs())
+            self._refined_grids[cell_size] = points, boundary
+        return self._refined_grids[cell_size]
+
+    @staticmethod
+    def _select_refined_cells(points, boundary, red, target_radius, radii, requested,
+                              draws, cell_margin, cell_size):
+        """Use the cooperative kernel when its shared-memory capacity permits.
+
+        Larger candidate sets retain every legal cell using the Torch reference
+        arithmetic instead of truncating the search or overflowing the kernel.
+        """
+        from .stabilize_sweep_layout import _select_test_cells
+        if points.dtype == torch.float32 and len(points) <= 16000:
+            return _select_test_cells(points, boundary, red, target_radius, radii,
+                                      requested, draws, cell_margin, cell_size)
+        indices = torch.zeros((1, 6), device=points.device, dtype=torch.long)
+        enabled = torch.zeros_like(indices, dtype=torch.bool)
+        complete = torch.ones_like(requested, dtype=torch.bool)
+        failed = torch.full_like(requested, -1)
+        centers = []
+        for slot in range(6):
+            radius = radii[0, slot]
+            valid = ((boundary >= radius+cell_margin) &
+                     (red[0] >= target_radius[0]+radius+cell_margin))
+            for previous, center in enumerate(centers):
+                if bool(enabled[0, previous]):
+                    valid &= (points-center).square().sum(-1) >= (radius+radii[0, previous]+cell_margin).square()
+            prefix = valid.cumsum(-1)
+            total = prefix[-1]
+            ok = (total > 0) | (requested[0] <= slot)
+            failed = torch.where(complete & ~ok, slot, failed)
+            complete &= ok
+            rank = (draws[0, slot, 0]*total).long()
+            index = torch.searchsorted(prefix, rank, right=True).clamp_max(len(points)-1)
+            indices[0, slot] = index
+            enabled[0, slot] = complete[0] & (requested[0] > slot)
+            centers.append(points[index]+(draws[0, slot, 1:3]-.5)*cell_size)
+        return SimpleNamespace(indices=indices, enabled=enabled, complete=complete, failed_slot=failed)
+
+    def select_cells_with_context(self, points, boundary, red, target_radius, radii,
+                                  requested, draws, cell_margin, cell_size, *, start, goal, generator, rows=None):
+        """Keep commands/IDs/counts; refine only rows exhausting all coarse tries."""
+        rows = torch.arange(len(requested), device=points.device) if rows is None else rows
+        if self.hand_reservation is not None:
+            red = self.obstacle_distance(points, start, goal, target_radius, rows)
+        if points.dtype == torch.float32 and len(points) <= 16000:
+            result = self._retry_circle_cells(points, boundary, red, target_radius, radii,
+                                               requested, draws, cell_margin, cell_size)
+        else:
+            # Explicit non-default resolutions still receive recovery rather
+            # than silently bypassing it because the Warp grid is too large.
+            choices = [self._select_refined_cells(points, boundary, red[row:row+1],
+                target_radius[row:row+1], radii[row:row+1], requested[row:row+1],
+                draws[row:row+1], cell_margin, cell_size) for row in range(len(requested))]
+            result = SimpleNamespace(**{name: torch.cat([getattr(c, name) for c in choices])
+                for name in ('indices', 'enabled', 'complete', 'failed_slot')})
+        missing = (~result.complete).nonzero().flatten()
+        if not len(missing):
+            return result
+        result.centers = points[result.indices]+(draws[..., 1:3]-.5)*cell_size
+        self.last_fallback_count += len(missing)
+        self.last_refined_rows[rows[missing]] = True
+        for row in missing.tolist():
+            attempts = []
+            for step in (cell_size/2, cell_size/4):
+                grid, border = self._refined_grid(step)
+                margin = step/math.sqrt(2)+self.epsilon
+                distance = self.obstacle_distance(grid, start[row:row+1], goal[row:row+1],
+                                                  target_radius[row:row+1], rows[row:row+1])
+                # The smallest active radius supplies a superset of every
+                # slot's legal cells. Compression preserves their grid order.
+                minimum = radii[row, :int(requested[row])].min()
+                keep = ((border >= minimum+margin) &
+                        (distance[0] >= target_radius[row]+minimum+margin))
+                cells, edge, lane = grid[keep], border[keep], distance[:, keep]
+                stage = dict(cell_size=step, candidate_cells=len(cells), attempts=0)
+                attempts.append(stage)
+                if not len(cells):
+                    continue
+                for attempt in range(getattr(self, 'refinement_budget', 256)):
+                    retry_draws = torch.rand((1, 6, 4), device=points.device,
+                        dtype=points.dtype, generator=generator)
+                    retry = self._select_refined_cells(cells, edge, lane, target_radius[row:row+1],
+                        radii[row:row+1], requested[row:row+1], retry_draws, margin, step)
+                    stage['attempts'] = attempt+1
+                    self.last_refined_attempts += 1
+                    if bool(retry.complete[0]):
+                        result.centers[row] = cells[retry.indices[0]]+(retry_draws[0, :, 1:3]-.5)*step
+                        result.enabled[row] = retry.enabled[0]
+                        result.complete[row] = True
+                        result.failed_slot[row] = -1
+                        self.last_refined_cell_size = min(self.last_refined_cell_size, step)
+                        break
+                if bool(result.complete[row]):
+                    break
+            if not bool(result.complete[row]):
+                self._refinement_failures.append(dict(start=start[row].detach().cpu(),
+                    goal=goal[row].detach().cpu(), radii=radii[row].detach().cpu(),
+                    target_radius=target_radius[row].detach().cpu(),
+                    requested=int(requested[row]), stages=attempts,
+                    last_draws=retry_draws.detach().cpu() if any(s['attempts'] for s in attempts) else None))
+        return result
+
+    def record_layout_failure(self, payload):
+        """Persist enough inputs to replay an exhausted search without PhysX."""
+        from pathlib import Path
+        from uuid import uuid4
+        directory = Path(self.failure_directory or 'outputs/circle_layout_failures')
+        payload = {key: value.detach().cpu() if torch.is_tensor(value) else value
+                   for key, value in payload.items()}
+        payload.update(rng_before=self._rng_before, cell_size=self.cell_size,
+            epsilon=self.epsilon, cell_margin=self.cell_margin,
+            command_params=self._command_params, attempts_per_refinement=256,
+            refinement_attempts=self._refinement_failures)
+        path = directory/f'circle_layout_failure_{uuid4().hex}.pt'
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            torch.save(payload, path)
+        except OSError as error:
+            return f'Could not save {path}: {error}'
+        return str(path.resolve())
 
     @staticmethod
     def approach_and_lane_distance(points, start, goal):
@@ -98,9 +281,15 @@ class ProfRevisionWideLayout(CircleResetLayout):
         # configure_test_layout_batch is shared with the parent. Restore this
         # child's reservation rule on its own instance before running packing.
         self.red_distance = self.approach_and_lane_distance
-        self.cell_selector = (self._retry_circle_cells if self.bounds.dtype == torch.float32
-                              and len(self.cells) <= 16000 else None)
+        self.cell_selector = self._retry_circle_cells
         self.last_retries = 0
+        self.last_fallback_count = 0
+        self.last_refined_rows = torch.zeros(len(ids), device=self.bounds.device, dtype=torch.bool)
+        self.last_refined_attempts = 0
+        self.last_refined_cell_size = self.cell_size
+        self._refinement_failures = []
+        self._rng_before = generator.get_state().clone()
+        self._command_params = dict(command_params)
         return super().sample(ids, generator, **command_params)
 
     def workspace_bounds(self, ids, edge_clearance=.02):
