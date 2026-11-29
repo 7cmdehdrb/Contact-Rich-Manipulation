@@ -21,11 +21,11 @@ def test_fixed_central_layout_actual_sizes_and_goals(modules):
     torch.testing.assert_close(local[:,:2,:2],torch.tensor(sequence.START_XY).expand(2,-1,-1))
     assert active.sum(-1).eq(2).all() and active[:,:2].all() and not active[:,2:].any()
     assert count.eq(1).all()
-    torch.testing.assert_close(delta,torch.tensor([[0.,-.06],[0.,-.06]]))
+    torch.testing.assert_close(delta,torch.tensor([[0.,-.10],[0.,-.10]]))
     goals = torch.tensor(sequence.GOAL_XY)
     distance = (goals-torch.tensor(sequence.START_XY)).norm(dim=-1)
-    torch.testing.assert_close(distance,torch.full((2,),.06))
-    assert goals[:,1].tolist() == pytest.approx([-.11,.11])
+    torch.testing.assert_close(distance,torch.full((2,),.10))
+    assert goals[:,1].tolist() == pytest.approx([-.15,.15])
     assert local[:,:2,0].abs().max() <= .03501
     assert yaw[:,:2].eq(-torch.pi/2).all()
 
@@ -36,6 +36,24 @@ def test_layout_rejects_overlap_instead_of_parking_required_objects(modules):
     layout = sequence.TwoCylinderLayout(bounds,torch.full((1,17),1.1))
     with pytest.raises(ValueError,match='overlaps'):
         layout.sample(torch.tensor([0]),None)
+
+
+def test_goal_dwell_requires_uninterrupted_strict_xy_proximity(modules):
+    sequence,_ = modules
+    goal = torch.zeros(3,3)
+    env = SimpleNamespace(step_dt=.02,sequence_goal_dwell_steps=torch.zeros(3,dtype=torch.long),
+        command_manager=SimpleNamespace(get_command=lambda name:goal),
+        _obb_live_pos_w=torch.tensor([[.029,0.,10.],[.03,0.,0.],[.031,0.,0.]]))
+    for _ in range(149):
+        assert not sequence.sequence_goal_dwell(env).any()
+    assert sequence.sequence_goal_dwell(env).tolist() == [True,False,False]
+    env._obb_live_pos_w[0,0] = .03
+    assert not sequence.sequence_goal_dwell(env).any()
+    assert env.sequence_goal_dwell_steps.tolist() == [0,0,0]
+    env._obb_live_pos_w[0,0] = .029
+    for _ in range(149):
+        assert not sequence.sequence_goal_dwell(env).any()
+    assert sequence.sequence_goal_dwell(env)[0]
 
 
 def test_snapshot_changes_target_role_and_preserves_every_physical_pose(modules,monkeypatch):

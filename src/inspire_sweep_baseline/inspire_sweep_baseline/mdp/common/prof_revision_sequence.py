@@ -7,10 +7,11 @@ from .wrench_refactor_layout import CircleResetLayout
 from .stabilize_sweep_contact import ContactSamples
 from .contact_sweep_clutter_fusion_contacts import object_hand_sensor_name
 from .prof_revision_obb_gpu import observe_batch
+from ..termination_functions.prof_revision import sequence_goal_dwell
 
 
 START_XY = ((.035, -.05), (-.035, .05))
-GOAL_XY = ((.035, -.11), (-.035, .11))
+GOAL_XY = ((.035, -.15), (-.035, .15))
 DIRECTIONS = ('left', 'right')
 SEQUENCE_COUNT = len(START_XY)
 
@@ -104,6 +105,9 @@ def configure_sequence(cfg):
     """Demonstration-only overrides on the loaded IK-v1 config; no Gym registration."""
     if cfg.scene.num_envs != 1:
         raise ValueError('Sequence requires one environment')
+    from isaaclab.managers import TerminationTermCfg
+    cfg.terminations.success = TerminationTermCfg(
+        func=sequence_goal_dwell, params={'radius': .03, 'hold_seconds': 3.}, time_out=True)
     cfg.events.object_geometry.params['layout_class'] = TwoCylinderLayout
     objects = cfg.scene.object_collection.rigid_objects
     for name in list(objects)[:SEQUENCE_COUNT]:

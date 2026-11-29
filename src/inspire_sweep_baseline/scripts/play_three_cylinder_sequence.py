@@ -14,7 +14,7 @@ from isaaclab.app import AppLauncher
 
 TASK = 'inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-v0_3_3-IK-v1'
 RESET_REFERENCE_TASK = 'Inspire-Sweep-Prof-Revision-v0_3_3'
-DEFAULT_CHECKPOINT = 'logs/TEMP/2026-11-28/inspire_sweep_prof_revision_v0_3_3_ik_v1/2026-11-27_19-25-38/model_16750.pt'
+DEFAULT_CHECKPOINT = 'logs/TEMP/2026-11-29/inspire_sweep_prof_revision_v0_3_3_ik_v1/2026-11-27_19-25-38/model_33650.pt'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--checkpoint',type=Path,default=Path(DEFAULT_CHECKPOINT))
 parser.add_argument('--output-dir',type=Path)
@@ -22,7 +22,7 @@ parser.add_argument('--record',action='store_true',help='Save three synchronized
 parser.add_argument('--width',type=int,default=960)
 parser.add_argument('--height',type=int,default=540)
 parser.add_argument('--record-every',type=int,default=2,help='Render every N policy steps; 2 gives 25 fps.')
-parser.add_argument('--stage-seconds',type=float,default=10.,help='Default preserves the checkpoint 10 s deadline; shorter values are lifecycle tests.')
+parser.add_argument('--stage-seconds',type=float,default=10.,help='Stage timeout; finish earlier after strict XY distance <3 cm for 3 continuous seconds.')
 parser.add_argument('--max-steps',type=int,default=2000)
 parser.add_argument('--seed',type=int,default=42)
 parser.add_argument('--real-time',action='store_true')
@@ -44,6 +44,7 @@ writers = {}
 report = dict(status='initializing',task=TASK,checkpoint=str(checkpoint),seed=args.seed,
               hand_start_reference_task=RESET_REFERENCE_TASK,
               stage_seconds=args.stage_seconds,record=args.record,
+              goal_dwell_radius_m=.03,goal_dwell_seconds=3.,goal_dwell_comparison='strict_less_than',
               instruction='left / right; left is shelf -Y as seen from the robot (+X side)',
               transition='no scene/action/controller reset; refresh target, goal, initial-view OBBs and stage distance/contact caches')
 
@@ -128,7 +129,7 @@ def run():
             raw.scene[name].update(raw.step_dt,force_recompute=True)
             imageio.imwrite(output/f'{name}_initial.png',raw.scene[name].data.output['rgb'][0,:,:,:3].cpu().numpy())
     trace = {key:[] for key in ('step','stage','stage_after','target_id','action','reward','done',
-                                'joint_pos','joint_vel','object_state','goal','distance')}
+                                'joint_pos','joint_vel','object_state','goal','distance','goal_dwell_seconds')}
     frames = 0
     with torch.inference_mode():
         for tick in range(args.max_steps):
@@ -145,6 +146,8 @@ def run():
                           action=action[0],reward=reward[0],done=done[0],
                           joint_pos=raw.scene['robot'].data.joint_pos[0],joint_vel=raw.scene['robot'].data.joint_vel[0],
                           object_state=raw.scene['object_collection'].data.object_link_state_w[0,:SEQUENCE_COUNT],goal=goal,
+                          goal_dwell_seconds=(raw.sequence_records[-1]['goal_dwell_seconds'] if bool(done[0])
+                                              else float(raw.sequence_goal_dwell_steps[0])*raw.step_dt),
                           distance=(raw.sequence_records[-1]['distance_m'] if bool(done[0])
                                     else raw._stabilize_state.distance[0]))
             for name,value in values.items():

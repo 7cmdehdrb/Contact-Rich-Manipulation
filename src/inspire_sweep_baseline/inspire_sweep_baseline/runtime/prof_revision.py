@@ -277,7 +277,7 @@ class ProfRevisionHardV0_3_4IKEnv(ProfRevisionV0_3_4Env):
 
 
 class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
-    """Play-only left/right sequence; timeout switches observations, never poses."""
+    """Play-only left/right sequence; dwell/timeout switches observations, never poses."""
 
     def __init__(self, cfg, render_mode=None, **kwargs):
         if cfg.scene.num_envs != 1:
@@ -290,6 +290,7 @@ class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
         self._sequence_initializing = True
         self._sequence_ready = False
         self.sequence_physical_resets = 0
+        self.sequence_goal_dwell_steps = torch.zeros(1, dtype=torch.long, device=cfg.sim.device)
         super().__init__(cfg, render_mode=render_mode, **kwargs)
         from ..mdp.common.prof_revision_sequence import SequenceContactSamples
         self._stabilize_contacts = SequenceContactSamples(self)
@@ -331,6 +332,7 @@ class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
         from isaaclab.utils.math import quat_apply
         from ..mdp.common.prof_revision_sequence import GOAL_XY, refresh_sequence_snapshot
         index = self.sequence_stage
+        self.sequence_goal_dwell_steps.zero_()
         self.target_id[:,0] = index
         data = self.scene['object_collection'].data
         command = self.command_manager.get_term('target_goal_pos')
@@ -379,9 +381,12 @@ class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
         goal = self.command_manager.get_command('target_goal_pos')[0,:3].clone()
         target = self._obb_live_pos_w[0].clone()
         distance = float((target[:2]-goal[:2]).norm())
+        success = bool(self.termination_manager.get_term('success')[0]) and not failures
         record = dict(stage=index+1,target_slot=index,direction=DIRECTIONS[index],
                       steps=int(self.episode_length_buf[0]),distance_m=distance,
-                      success=bool(self.termination_manager.get_term('success')[0]),failures=failures,
+                      success=success,failures=failures,
+                      goal_dwell_seconds=int(self.sequence_goal_dwell_steps[0])*self.step_dt,
+                      completion_reason='physical_failure' if failures else 'goal_dwell' if success else 'timeout',
                       target_position_w=target.tolist(),goal_position_w=goal.tolist(),
                       object_positions_w=self.scene['object_collection'].data.object_link_pos_w[0,:SEQUENCE_COUNT].tolist())
         self.sequence_records.append(record)

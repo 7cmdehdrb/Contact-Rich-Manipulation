@@ -12,7 +12,7 @@
 
 두 원통 시연의 손 시작 자세는 일반 `Inspire-Sweep-Prof-Revision-v0_3_3` 기준이다. IK-v1 checkpoint는 그대로 사용하고 단계 사이 손 자세를 유지한다.
 
-2026-11-28 후속: **원통 2개 연속 Play로 간소화**. 기존 `play_three_cylinder_sequence.py` 명령으로 중앙의 두 원통을 왼쪽→오른쪽으로 민다. 각 10초, 목표 거리 6cm, 단계 사이 물리/action/controller 상태 보존. 기본 출력은 `outputs/two_cylinder_sequence`다. [배치·실행·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-28_three_cylinder_sequence.md).
+2026-11-29 후속: **원통 2개 연속 Play 갱신**. 기존 `play_three_cylinder_sequence.py`와 IK-v1 task ID를 유지하고 기본 model33650으로 두 원통을 왼쪽→오른쪽으로 각각10cm 민다. XY 거리3cm 미만을 연속3초 유지하면 즉시 전환/완료하며 미달 시 단계10초 제한을 유지한다. 단계 사이 물리/action/controller 상태를 보존한다. 기본 출력은 `outputs/two_cylinder_sequence`다. [배치·실행·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-28_three_cylinder_sequence.md).
 
 2026-11-27: **Prof Revision v0_3_4 추가**. 일반 v0_3_3 직접 상속, retreat −100·팔/손 action-rate 및 joint-velocity 각각 통합·접촉과 방향 gate 일치·장애물 허용5N·손목 변화 허용5N/0.3Nm를 적용한다. 통합 비용은 기존 그룹별 cap과 합을 유지한다. [계약·학습](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_REVISION_V0.md#prof-revision-v0_3_4) · [변경·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-27_prof_revision_v0_3_4_implementation.md).
 
