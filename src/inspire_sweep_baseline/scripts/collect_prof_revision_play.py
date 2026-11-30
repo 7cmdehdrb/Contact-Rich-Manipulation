@@ -40,6 +40,8 @@ def main():
     parser.add_argument('--reference', action='store_true', help='Save post-step audit without diagnostic hooks.')
     parser.add_argument('--wrench-diagnostics',action='store_true',help='Copy same-step raw/support wrench and all-hand normal loads.')
     parser.add_argument('--impact-diagnostics', action='store_true', help='Record object/hand normal loads and physical wrench at each physics substep.')
+    parser.add_argument('--spatial-diagnostics', action='store_true', help='Copy exact reset poses and randomized hand-start category into each pre-reset row.')
+    parser.add_argument('--arm-contact-diagnostics', action='store_true', help='Add read-only object/arm contact reporters; verify dynamics against the native trace.')
     from isaaclab.app import AppLauncher
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
@@ -64,6 +66,8 @@ def main():
                 finger_normal_definition='distal pad +Z vs pad-to-live-visible-OBB-center; signed cosine, diagnostic only',
                 reference=args.reference,wrench_diagnostics=args.wrench_diagnostics,
                 impact_diagnostics=args.impact_diagnostics,
+                spatial_diagnostics=args.spatial_diagnostics,
+                arm_contact_diagnostics=args.arm_contact_diagnostics,
                 target_body_force_definition='target-only normal force matrix by HAND_CONTACT_BODY_NAMES; final physics substep; no friction, cancellation within each body pair possible')
     rows, audits = {}, {}
     def append(destination, name, value):
@@ -79,7 +83,7 @@ def main():
         from isaaclab.utils.math import quat_apply
         from inspire_sweep_baseline.agent.curriculum_runner import CurriculumOnPolicyRunner
         from rsl_rl.runners import OnPolicyRunner
-        from inspire_sweep_baseline.assets.robot import ARM_JOINT_NAMES, HAND_JOINT_NAMES, HAND_CONTACT_BODY_NAMES, PALM_SENSOR_BODY_NAMES
+        from inspire_sweep_baseline.assets.robot import ARM_JOINT_NAMES, HAND_JOINT_NAMES, HAND_CONTACT_BODY_NAMES, PALM_SENSOR_BODY_NAMES, ARM_BODY_NAMES
         from inspire_sweep_baseline.assets.hand_kinematics import HAND_DRIVE_JOINT_NAMES
         from inspire_sweep_baseline.mdp.reward_functions.sweep_contact_preference import ContactSideSweepProgress
         from inspire_sweep_baseline.mdp.common.contact_sweep_clutter import all_object_tilt_angles
@@ -87,6 +91,14 @@ def main():
 
         cfg = parse_env_cfg(args.task, device=args.device or 'cuda:0', num_envs=args.num_envs)
         cfg.seed, cfg.log_dir = args.seed, str(output)
+        if args.arm_contact_diagnostics:
+            from isaaclab.sensors import ContactSensorCfg
+            for name, object_cfg in cfg.scene.object_collection.rigid_objects.items():
+                setattr(cfg.scene, 'diagnostic_arm_'+name, ContactSensorCfg(
+                    prim_path=object_cfg.prim_path,
+                    filter_prim_paths_expr=['{ENV_REGEX_NS}/Robot/'+body for body in (*ARM_BODY_NAMES, 'axia80_link')],
+                    update_period=0., history_length=0, debug_vis=False,
+                    max_contact_data_count_per_prim=16*(len(ARM_BODY_NAMES)+1)))
         old_capacity = cfg.sim.physx.gpu_found_lost_aggregate_pairs_capacity
         cfg.sim.physx.gpu_found_lost_aggregate_pairs_capacity = min(old_capacity, 2**21)
         agent = handle_deprecated_rsl_rl_cfg(load_cfg_from_registry(args.task, 'rsl_rl_cfg_entry_point'), importlib.metadata.version('rsl-rl-lib'))
@@ -132,6 +144,22 @@ def main():
         initial.update({'observation_'+key: value for key, value in obs.items()})
         np.savez_compressed(output/'initial_scene.npz', **{k:v.detach().cpu().numpy() for k,v in initial.items()})
         episode = torch.zeros(raw.num_envs, device=raw.device, dtype=torch.long)
+        reset_state = {}
+        if args.spatial_diagnostics:
+            def reset_values():
+                return dict(start_target=raw._obb_live_pos_w,
+                            start_goal=raw.command_manager.get_command('target_goal_pos'),
+                            start_eef=raw.scene['ee_frame'].data.target_pos_w[:, 0],
+                            start_hand_outside=raw._hand_spawn_outside,
+                            env_origin=raw.scene.env_origins,
+                            start_shelf_quaternion=raw.scene['shelf'].data.root_quat_w)
+            reset_state.update({key: value.clone() for key, value in reset_values().items()})
+            original_reset_idx = raw._reset_idx
+            def reset_idx(ids):
+                original_reset_idx(ids)
+                for key, value in reset_values().items():
+                    reset_state[key][ids] = value[ids]
+            raw._reset_idx = reset_idx
         robot = raw.scene['robot']
         arm_ids = [robot.joint_names.index(n) for n in ARM_JOINT_NAMES]
         hand_ids = [robot.joint_names.index(n) for n in HAND_JOINT_NAMES]
@@ -160,6 +188,10 @@ def main():
                                   support_wrench=sample.support_world)
                     for key, value in values.items():
                         impact_substeps.setdefault(key, []).append(value.clone())
+                if args.arm_contact_diagnostics:
+                    matrices = torch.stack([source.scene['diagnostic_arm_'+name].data.force_matrix_w[:, 0]
+                                            for name in source.scene['object_collection'].object_names], 1)
+                    impact_substeps.setdefault('object_arm_normal_load', []).append(matrices.norm(dim=-1).sum(2).clone())
             contacts.capture = capture
             raw_values = torch.zeros((raw.num_envs,len(names)), device=raw.device)
             for i,t in enumerate(terms):
@@ -210,6 +242,7 @@ def main():
                     shelf_position=shelf.root_pos_w, shelf_velocity=shelf.root_vel_w,
                     shelf_initial_position=raw._revision_initial_shelf_pos,
                     sensor_fresh=raw.sensor_data_fresh, done=raw.termination_manager.dones)
+                records.update(reset_state)
                 for name in raw.termination_manager.active_terms:
                     records['termination_'+name]=raw.termination_manager.get_term(name)
                 if args.wrench_diagnostics:
@@ -219,7 +252,7 @@ def main():
                         hand_net_normal=raw.scene['whole_hand_contact'].data.net_forces_w.sum(1),
                         hand_normal_by_body=raw.scene['whole_hand_contact'].data.net_forces_w,
                         target_normal=target_sensor.data.force_matrix_w[:,0].sum(1))
-                if args.impact_diagnostics:
+                if args.impact_diagnostics or args.arm_contact_diagnostics:
                     for key, values in impact_substeps.items():
                         if len(values) != cfg.decimation:
                             raise RuntimeError('Incomplete impact substep sample')

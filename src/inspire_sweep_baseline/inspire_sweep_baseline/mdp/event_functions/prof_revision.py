@@ -20,6 +20,16 @@ def initialize_wide_geometry(env, env_ids):
     env._fast_layout.failure_directory = getattr(env.cfg, 'log_dir', None)
 
 
+def initialize_short_geometry(env, env_ids):
+    from functools import partial
+    from .wrench_refactor_relative_ik_test import initialize_fast_geometry
+    from ..common.prof_revision_layout import ProfRevisionShortLayout
+    initialize_fast_geometry(env, env_ids, layout_class=partial(
+        ProfRevisionShortLayout, workspace_inset=env.cfg.target_workspace_inset_m,
+        spawn_extra_inset=env.cfg.target_spawn_extra_inset_m))
+    env._fast_layout.failure_directory = getattr(env.cfg, 'log_dir', None)
+
+
 def _snapshot(env, ids, local, yaw, active, shelf_state, *, hard=False):
     bounds = env._revision_bounds_t[ids]
     rotations = torch.zeros((*yaw.shape, 4), device=env.device)

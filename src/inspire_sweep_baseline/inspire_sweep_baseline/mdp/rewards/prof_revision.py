@@ -2,6 +2,7 @@ from ..reward_functions.stabilize_sweep import sweep_progress, sweep_retreat, ac
 from ..reward_functions.sweep_contact_preference import ContactSideSweepProgress
 from ..reward_functions.prof_revision import reaching, contact_formation, arm_joint_velocity_margin, precision_sweep_progress, precision_sweep_retreat
 from ..reward_functions.prof_revision import combined_action_rate_l2, combined_joint_velocity_l2
+from ..reward_functions.prof_revision import obstacle_all_contact_load, obstacle_obb_displacement_increment
 from ..reward_functions.contact_sweep_clutter_fusion import active_object_tilt_cost, active_obstacle_displacement_cost
 from ...assets.robot import HAND_JOINT_NAMES
 from ..common.contact_sweep_clutter_fusion import arm_entity
@@ -97,3 +98,9 @@ class ProfRevisionV0_3_4RewardsCfg(ProfRevisionV0_3_3RewardsCfg):
         'free_force_change': 5., 'free_moment_change': 0.3,
         'saturation_ratio': 2.5, 'sharpness': 3., 'max_positive_fraction': None,
     })
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV1RewardsCfg(ProfRevisionV0_3_4RewardsCfg):
+    obstacle_contact = RewTerm(func=obstacle_all_contact_load, weight=-.04)
+    obstacle_displacement = RewTerm(func=obstacle_obb_displacement_increment, weight=-8.)

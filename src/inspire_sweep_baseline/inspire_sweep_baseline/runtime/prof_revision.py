@@ -276,12 +276,47 @@ class ProfRevisionHardV0_3_4IKEnv(ProfRevisionV0_3_4Env):
         self.action_manager._prev_action[env_ids, 6:] = drive
 
 
+class ProfRevisionHardV0_3_4IKV1Env(ProfRevisionHardV0_3_4IKEnv):
+    """Short-distance child with cached pre-reset obstacle cost increments."""
+
+    def load_managers(self):
+        super().load_managers()
+        from ..mdp.common.prof_revision_obstacle_protection import ObstacleProtection
+        self._obstacle_protection = ObstacleProtection(self)
+
+    def _reset_idx(self, env_ids):
+        super()._reset_idx(env_ids)
+        self._obstacle_protection.reset(env_ids)
+
+    def _additional_step_metrics(self):
+        return {**super()._additional_step_metrics(), **self._obstacle_protection.metrics()}
+
+    def step(self, action):
+        state = self._obstacle_protection
+        state.begin()
+        update = self.scene.update
+        def capture(dt):
+            update(dt)
+            state.capture()
+        self.scene.update = capture
+        try:
+            return super().step(action)
+        finally:
+            self.scene.update = update
+
+
 class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
     """Play-only left/right sequence; dwell/timeout switches observations, never poses."""
 
     def __init__(self, cfg, render_mode=None, **kwargs):
         if cfg.scene.num_envs != 1:
             raise ValueError('Sequence playback requires exactly one environment')
+        from ..mdp.common.prof_revision_sequence import GOAL_XY, DIRECTIONS, SEQUENCE_COUNT
+        self.sequence_goal_xy = getattr(self, 'sequence_goal_xy', GOAL_XY)
+        self.sequence_directions = getattr(self, 'sequence_directions', DIRECTIONS)
+        self.sequence_count = len(self.sequence_goal_xy)
+        self.sequence_object_count = getattr(self, 'sequence_object_count', SEQUENCE_COUNT)
+        self.sequence_stop_on_timeout = getattr(self, 'sequence_stop_on_timeout', False)
         self.sequence_stage = 0
         self.sequence_records = []
         self.sequence_transitions = []
@@ -330,14 +365,14 @@ class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
 
     def _refresh_sequence_target(self):
         from isaaclab.utils.math import quat_apply
-        from ..mdp.common.prof_revision_sequence import GOAL_XY, refresh_sequence_snapshot
+        from ..mdp.common.prof_revision_sequence import refresh_sequence_snapshot
         index = self.sequence_stage
         self.sequence_goal_dwell_steps.zero_()
         self.target_id[:,0] = index
         data = self.scene['object_collection'].data
         command = self.command_manager.get_term('target_goal_pos')
         command.target_init_state_w.copy_(data.object_link_state_w[:,index])
-        goal_local = data.object_link_pos_w.new_tensor([[*GOAL_XY[index],float(self._refactor_spawn_z[0,index])]])
+        goal_local = data.object_link_pos_w.new_tensor([[*self.sequence_goal_xy[index],float(self._refactor_spawn_z[0,index])]])
         shelf = self.scene['shelf'].data
         command.pos_command_w.copy_(shelf.root_pos_w+quat_apply(shelf.root_quat_w,goal_local))
         self.sweep_dir.copy_(command.pos_command_w-data.object_link_pos_w[:,index])
@@ -363,7 +398,6 @@ class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
         # Action/controller and whole-hand/F/T histories deliberately continue.
 
     def _reset_idx(self, env_ids):
-        from ..mdp.common.prof_revision_sequence import DIRECTIONS, SEQUENCE_COUNT
         if self._sequence_initializing or not self._sequence_ready:
             self.sequence_stage = 0
             super()._reset_idx(env_ids)
@@ -382,17 +416,18 @@ class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
         target = self._obb_live_pos_w[0].clone()
         distance = float((target[:2]-goal[:2]).norm())
         success = bool(self.termination_manager.get_term('success')[0]) and not failures
-        record = dict(stage=index+1,target_slot=index,direction=DIRECTIONS[index],
+        record = dict(stage=index+1,target_slot=index,direction=self.sequence_directions[index],
                       steps=int(self.episode_length_buf[0]),distance_m=distance,
                       success=success,failures=failures,
                       goal_dwell_seconds=int(self.sequence_goal_dwell_steps[0])*self.step_dt,
                       completion_reason='physical_failure' if failures else 'goal_dwell' if success else 'timeout',
                       target_position_w=target.tolist(),goal_position_w=goal.tolist(),
-                      object_positions_w=self.scene['object_collection'].data.object_link_pos_w[0,:SEQUENCE_COUNT].tolist())
+                      object_positions_w=self.scene['object_collection'].data.object_link_pos_w[0,:self.sequence_object_count].tolist())
         self.sequence_records.append(record)
         print(f'[Sequence] stage {index+1}: success={record["success"]}, distance={distance*1000:.1f}mm, failures={failures}',flush=True)
-        if failures or index == SEQUENCE_COUNT-1:
-            self.sequence_failed = bool(failures)
+        timeout_failed = self.sequence_stop_on_timeout and not success
+        if failures or timeout_failed or index == self.sequence_count-1:
+            self.sequence_failed = bool(failures) or timeout_failed
             self.sequence_finished = True
             return
         before = self._physical_snapshot()
@@ -405,9 +440,34 @@ class ProfRevisionSequenceEnv(ProfRevisionV0_3_2Env):
         self.sequence_transitions.append(dict(from_stage=index+1,to_stage=index+2,
             physics_step_counter=self._sim_step_counter,physical_state_preserved=True,
             checked_buffers=list(before),joint_pos=before['joint_pos'][0].tolist(),
-            joint_vel=before['joint_vel'][0].tolist(),objects=before['objects'][0,:SEQUENCE_COUNT].tolist()))
+            joint_vel=before['joint_vel'][0].tolist(),objects=before['objects'][0,:self.sequence_object_count].tolist()))
 
     def step(self, action):
         if self.sequence_finished:
             raise RuntimeError('Sequence finished; refusing further physics steps or automatic reset')
         return super().step(action)
+
+
+class ProfRevisionClearAndPullEnv(ProfRevisionSequenceEnv, ProfRevisionHardV0_3_4IKEnv):
+    """Sequence lifecycle with the actual Hard-IK state and initial hand hold."""
+
+    def __init__(self, cfg, render_mode=None, **kwargs):
+        from ..mdp.common.prof_revision_sequence import (
+            CLEAR_PULL_START_XY, CLEAR_PULL_GOAL_XY, CLEAR_PULL_DIRECTIONS)
+        self.sequence_goal_xy = getattr(self, 'sequence_goal_xy', CLEAR_PULL_GOAL_XY)
+        self.sequence_directions = getattr(self, 'sequence_directions', CLEAR_PULL_DIRECTIONS)
+        self.sequence_object_count = getattr(self, 'sequence_object_count', len(CLEAR_PULL_START_XY))
+        self.sequence_stop_on_timeout = False
+        super().__init__(cfg, render_mode=render_mode, **kwargs)
+
+
+class ProfRevisionClutterClearEnv(ProfRevisionClearAndPullEnv):
+    """The same Hard-IK continuation, with two stages and background clutter."""
+
+    def __init__(self, cfg, render_mode=None, **kwargs):
+        from ..mdp.common.prof_revision_sequence import (
+            CLUTTER_CLEAR_START_XY, CLUTTER_CLEAR_GOAL_XY, CLUTTER_CLEAR_DIRECTIONS)
+        self.sequence_goal_xy = CLUTTER_CLEAR_GOAL_XY
+        self.sequence_directions = CLUTTER_CLEAR_DIRECTIONS
+        self.sequence_object_count = len(CLUTTER_CLEAR_START_XY)
+        super().__init__(cfg, render_mode=render_mode, **kwargs)

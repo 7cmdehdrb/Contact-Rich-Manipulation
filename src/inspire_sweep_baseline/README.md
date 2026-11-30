@@ -1,5 +1,15 @@
 # Inspire Sweep Baseline
 
+2026-11-30: **Hard-v0_3_4-IK-v1** 추가. 실제 호출 거리5–10cm와 선반 경계를 동시에 지키고, 장애물 전체 접촉 load 및 초기 가시OBB 중심의 최대변위 증가 비용을 사용한다. 변위허용1cm/weight−8, 도달 후 보상은 부모 유지. 배치 복구와 손 후보 재검사·재사용을 적용했다. 전체 task ID에는 부모와의 Gym 충돌을 피하는 namespace가 필요하다. [구현·GPU 시간·제약](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-30_prof_revision_hard_v0_3_4_ik_v1_implementation.md).
+
+```powershell
+python src/inspire_sweep_baseline/scripts/train.py --task inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v1 --num_envs 2048 --headless
+```
+
+2026-11-30 최신: `python src/inspire_sweep_baseline/scripts/play_three_cylinder_sequence.py --scenario clutter-clear --headless --record`는 당기기 없이 앞2개만 정리한다. 총6개 원통(대상2/주변 장애물4), 밀기·시작 접근 공간에 손 추가 여유8cm, 기존2초 도달/10초 미달 전환을 유지한다. model11250/seed42 실제2/2 성공·6.46초. [배치·영상·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-28_three_cylinder_sequence.md#추가-후속--당기기-제거주변-장애물-추가).
+
+2026-11-30 **Hard-IK 3단계 정리/당기기 시연**: `python src/inspire_sweep_baseline/scripts/play_three_cylinder_sequence.py --scenario clear-and-pull --headless --record`. 원통3개 중 앞2개를 왼쪽/오른쪽으로 치우고 뒤 중앙 물체를 앞으로 당긴다. 목표 거리12/13.4/13cm, 기본model11250, XY≤3cm 연속2초면 조기 전환하고 미달이어도 단계10초에서 다음 타겟으로 전환한다. 물리/action/OSC를 보존하며 기존 두 원통 기본 모드와 학습 환경은 유지한다. [배치·결과·실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-28_three_cylinder_sequence.md#2026-11-30-후속-hard-ik-앞쪽-정리-후-안쪽-물체-당기기).
+
 2026-11-29 추가 후속: **Hard-v0_3_4-IK 외부 시작 확률20%**(내부80%). 타겟의 실제 크기·자세를 따라가는 주황색 Bounding Box를 렌더링 시 표시하며 충돌·질량은 추가하지 않는다. 내부24/외부6을 사선·Top View로 촬영했다. [현재 계약·사진·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-29_prof_revision_hard_v0_3_4_ik_hand_aware_spawn.md).
 
 2026-11-29 후속: Hard-v0_3_4-IK는 **실제 손·타겟·목표의 hull과 손 크기를 고려해 장애물 접근 간섭을 억제**한다. 고정 외부 시작창과 내부창을 혼합하고 손 전체의 베이스 앞 경계 및 IK 품질을 검사한다. 장애물 개수는 유지하며 불가능한 조합만 재선정한다. 실제64환경·논리10,240장면·PPO 재개1회 통과. [현행 영역·검증·영향](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-29_prof_revision_hard_v0_3_4_ik_hand_aware_spawn.md).

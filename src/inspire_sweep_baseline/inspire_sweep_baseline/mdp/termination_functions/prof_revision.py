@@ -1,14 +1,14 @@
 """Timeout success uses the tracked initial visible OBB center, inclusive radius."""
 
 
-def sequence_goal_dwell(env, radius=.03, hold_seconds=3.):
-    """Sequence-only success: uninterrupted strict XY proximity at policy dt."""
+def sequence_goal_dwell(env, radius=.03, hold_seconds=3., inclusive=False):
+    """Sequence-only uninterrupted XY proximity; strict legacy by default."""
     import math
     import torch
     goal = env.command_manager.get_command('target_goal_pos')
     distance = (env._obb_live_pos_w[:, :2]-goal[:, :2]).norm(dim=-1)
-    env.sequence_goal_dwell_steps.copy_(torch.where(
-        distance < radius, env.sequence_goal_dwell_steps+1, 0))
+    inside = distance <= radius if inclusive else distance < radius
+    env.sequence_goal_dwell_steps.copy_(torch.where(inside, env.sequence_goal_dwell_steps+1, 0))
     required = math.ceil(hold_seconds/env.step_dt-1e-9)
     return env.sequence_goal_dwell_steps >= required
 

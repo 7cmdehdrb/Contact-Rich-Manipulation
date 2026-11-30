@@ -6,7 +6,7 @@ import warp as wp
 from types import SimpleNamespace
 
 
-def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw):
+def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw, maximum=None):
     """Uniform feasible angle and ray distance, without rejecting start points.
 
     Split the circle at its (at most eight) rectangle intersections. Duplicate
@@ -39,6 +39,8 @@ def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw):
                       torch.full_like(direction, float('inf'))).amin(-1)
     if bool((ray < minimum-1e-6).any()):
         raise RuntimeError('Feasible angle produced a ray shorter than the minimum')
+    if maximum is not None:
+        ray = ray.clamp_max(maximum)
     distance = minimum+(ray-minimum)*distance_draw
     return target+distance[:, None]*direction
 
@@ -323,6 +325,34 @@ class ProfRevisionWideLayout(CircleResetLayout):
         """Leave hand room around initial targets; retain the wider goal domain."""
         lower, upper = self.workspace_bounds(ids, edge_clearance)
         return lower+self.spawn_extra_inset, upper-self.spawn_extra_inset
+
+
+class ProfRevisionShortLayout(ProfRevisionWideLayout):
+    """Short calls on the same safe rectangle; bounded coarse packing only."""
+
+    def sample_commands(self, ids, generator, spawn_radius=None, edge_clearance=.02,
+                        excluded_x_half_angle=0., min_goal_distance=.05, max_goal_distance=.10):
+        if (spawn_radius is not None or excluded_x_half_angle != 0
+                or not 0 < min_goal_distance <= max_goal_distance):
+            raise ValueError('Short layout requires rectangular starts and finite ordered distances')
+        lower, upper = self.workspace_bounds(ids, edge_clearance)
+        start_low, start_high = self.spawn_bounds(ids, edge_clearance)
+        if bool((start_high <= start_low).any()):
+            raise ValueError('Short layout has no safe spawn domain')
+        draw = torch.rand((len(ids), 4), device=lower.device, generator=generator)
+        target = start_low+draw[:, :2]*(start_high-start_low)
+        goal = sample_wide_goals(target, lower, upper, min_goal_distance,
+                                 draw[:, 2], draw[:, 3], max_goal_distance)
+        return target, goal
+
+    def select_cells_with_context(self, points, boundary, red, target_radius, radii,
+                                  requested, draws, cell_margin, cell_size, *, start, goal,
+                                  generator, rows=None):
+        if self.hand_reservation is not None:
+            red = self.obstacle_distance(points, start, goal, target_radius, rows)
+        # Retry hands/commands in batches rather than refining individual rows.
+        return self._retry_circle_cells(points, boundary, red, target_radius, radii,
+                                        requested, draws, cell_margin, cell_size)
 
 
 class ProfRevisionHardLayout(CircleResetLayout):

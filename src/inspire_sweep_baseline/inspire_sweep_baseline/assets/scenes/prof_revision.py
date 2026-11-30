@@ -96,3 +96,20 @@ class ProfRevisionHardSceneCfg(ProfRevisionSceneCfg):
     def __post_init__(self):
         super().__post_init__()
         self.object_collection.rigid_objects['mass_cylinder'].spawn.kind_override = None
+
+
+@configclass
+class ProfRevisionShortSceneCfg(ProfRevisionSceneCfg):
+    """Dynamic point filters plus total-normal residual, one view per obstacle."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        from ..robot import ROBOT_CONTACT_BODY_NAMES
+        for index in range(16):
+            obj = self.object_collection.rigid_objects[f'obstacle_{index}']
+            setattr(self, f'obstacle_load_{index}', ContactSensorCfg(
+                prim_path=obj.prim_path, filter_prim_paths_expr=[
+                    *['{ENV_REGEX_NS}/Robot/'+body for body in ROBOT_CONTACT_BODY_NAMES],
+                    *[entry.prim_path for entry in self.object_collection.rigid_objects.values()]],
+                update_period=0., history_length=0, debug_vis=False,
+                max_contact_data_count_per_prim=64))

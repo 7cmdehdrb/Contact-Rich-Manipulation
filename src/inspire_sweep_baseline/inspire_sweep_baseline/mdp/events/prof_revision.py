@@ -50,3 +50,12 @@ class ProfRevisionHardV0_3_4IKEventsCfg(ProfRevisionV0_3_3IKV1EventsCfg):
             hand_self_clearance_m=.002, coupled_hand_spawn=True,
             outside_x_bounds=(.25, .50), outside_y_min_m=.12, outside_fraction=.2,
             base_front_margin_m=.05, max_initial_condition=80.)
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV1EventsCfg(ProfRevisionHardV0_3_4IKEventsCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        from ..event_functions.prof_revision import initialize_short_geometry
+        self.object_geometry.func = initialize_short_geometry
+        self.object_spawn.params.update(min_goal_distance=.05, max_goal_distance=.10)

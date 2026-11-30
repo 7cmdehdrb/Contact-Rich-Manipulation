@@ -1,4 +1,4 @@
-"""Play one IK-v1 policy left/right without resetting robot or objects between stages."""
+"""Continuous policy sequences with no robot/object reset between targets."""
 import argparse
 from copy import deepcopy
 from datetime import datetime
@@ -15,24 +15,34 @@ from isaaclab.app import AppLauncher
 TASK = 'inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-v0_3_3-IK-v1'
 RESET_REFERENCE_TASK = 'Inspire-Sweep-Prof-Revision-v0_3_3'
 DEFAULT_CHECKPOINT = 'logs/TEMP/2026-11-29/inspire_sweep_prof_revision_v0_3_3_ik_v1/2026-11-27_19-25-38/model_33650.pt'
+HARD_TASK = 'Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK'
+HARD_CHECKPOINT = 'logs/TEMP/2026-11-30/inspire_sweep_prof_revision_hard_v0_3_4_ik/2026-11-29_16-32-58/model_11250.pt'
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--checkpoint',type=Path,default=Path(DEFAULT_CHECKPOINT))
+parser.add_argument('--scenario',choices=('two-cylinder','clear-and-pull','clutter-clear'),default='two-cylinder')
+parser.add_argument('--checkpoint',type=Path)
 parser.add_argument('--output-dir',type=Path)
 parser.add_argument('--record',action='store_true',help='Save three synchronized videos of the continuous scene.')
 parser.add_argument('--width',type=int,default=960)
 parser.add_argument('--height',type=int,default=540)
 parser.add_argument('--record-every',type=int,default=2,help='Render every N policy steps; 2 gives 25 fps.')
-parser.add_argument('--stage-seconds',type=float,default=10.,help='Stage timeout; finish earlier after strict XY distance <3 cm for 3 continuous seconds.')
-parser.add_argument('--max-steps',type=int,default=2000)
+parser.add_argument('--stage-seconds',type=float,help='Stage deadline (default 10 s); advance even if the goal was missed.')
+parser.add_argument('--max-steps',type=int)
 parser.add_argument('--seed',type=int,default=42)
 parser.add_argument('--real-time',action='store_true')
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
+clear_pull = args.scenario != 'two-cylinder'
+clutter_clear = args.scenario == 'clutter-clear'
+if clear_pull:
+    TASK = HARD_TASK
+args.checkpoint = args.checkpoint or Path(HARD_CHECKPOINT if clear_pull else DEFAULT_CHECKPOINT)
+args.stage_seconds = args.stage_seconds if args.stage_seconds is not None else 10.
+args.max_steps = args.max_steps if args.max_steps is not None else 5000 if clear_pull else 2000
 if args.record_every < 1 or args.max_steps < 1 or not 0 < args.stage_seconds < float('inf'):
     parser.error('record-every, max-steps and stage-seconds must be positive and finite')
 if args.width<320 or args.height<180 or args.width%2 or args.height%2:
     parser.error('Recording resolution must be even and at least 320x180')
-output = args.output_dir or Path('outputs/two_cylinder_sequence')/datetime.now().strftime('%Y%m%d_%H%M%S')
+output = args.output_dir or Path('outputs/clutter_clear_sequence' if clutter_clear else 'outputs/clear_and_pull_sequence' if clear_pull else 'outputs/two_cylinder_sequence')/datetime.now().strftime('%Y%m%d_%H%M%S')
 output.mkdir(parents=True,exist_ok=False)
 checkpoint = args.checkpoint.resolve(strict=True)
 if args.record:
@@ -42,10 +52,11 @@ app = AppLauncher(args).app
 env = None
 writers = {}
 report = dict(status='initializing',task=TASK,checkpoint=str(checkpoint),seed=args.seed,
-              hand_start_reference_task=RESET_REFERENCE_TASK,
+              scenario=args.scenario,hand_start_reference_task=TASK if clear_pull else RESET_REFERENCE_TASK,
               stage_seconds=args.stage_seconds,record=args.record,
-              goal_dwell_radius_m=.03,goal_dwell_seconds=3.,goal_dwell_comparison='strict_less_than',
-              instruction='left / right; left is shelf -Y as seen from the robot (+X side)',
+              goal_dwell_radius_m=.03,goal_dwell_seconds=2. if clear_pull else 3.,
+              goal_dwell_comparison='less_than_or_equal' if clear_pull else 'strict_less_than',
+              instruction='front left / front right; background clutter' if clutter_clear else 'front left / front right / rear pull forward' if clear_pull else 'left / right',
               transition='no scene/action/controller reset; refresh target, goal, initial-view OBBs and stage distance/contact caches')
 
 
@@ -59,16 +70,37 @@ def run():
     from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper,handle_deprecated_rsl_rl_cfg
     import inspire_sweep_baseline
     from inspire_sweep_baseline.runtime.prof_revision import ProfRevisionSequenceEnv
+    from inspire_sweep_baseline.runtime.prof_revision import ProfRevisionClearAndPullEnv
+    from inspire_sweep_baseline.runtime.prof_revision import ProfRevisionClutterClearEnv
     from inspire_sweep_baseline.mdp.common.prof_revision_sequence import configure_sequence,START_XY,GOAL_XY,SEQUENCE_COUNT
+    if clear_pull:
+        from inspire_sweep_baseline.mdp.common.prof_revision_sequence import (
+            configure_clear_and_pull as configure_sequence,
+            CLEAR_PULL_START_XY as START_XY, CLEAR_PULL_GOAL_XY as GOAL_XY)
+        SEQUENCE_COUNT = len(GOAL_XY)
+    if clutter_clear:
+        from inspire_sweep_baseline.mdp.common.prof_revision_sequence import (
+            configure_clutter_clear as configure_sequence,
+            CLUTTER_CLEAR_START_XY as START_XY, CLUTTER_CLEAR_GOAL_XY as GOAL_XY)
+        SEQUENCE_COUNT = len(GOAL_XY)
+    object_count = len(START_XY)
     from inspire_sweep_baseline.agent.curriculum_runner import CurriculumOnPolicyRunner
     cfg = parse_env_cfg(TASK,device=args.device or 'cuda:0',num_envs=1)
     # Keep the checkpoint task, replacing only its hand-start distribution with
     # the unmodified non-IK variant's reset parameters. Its reset solver remains.
-    reference_cfg = load_cfg_from_registry(RESET_REFERENCE_TASK,'env_cfg_entry_point')
-    cfg.events.object_spawn.params['ik_params'] = deepcopy(reference_cfg.events.object_spawn.params['ik_params'])
-    report['hand_start_params'] = deepcopy(cfg.events.object_spawn.params['ik_params'])
+    original_cfg = deepcopy(cfg.to_dict())
+    if not clear_pull:
+        reference_cfg = load_cfg_from_registry(RESET_REFERENCE_TASK,'env_cfg_entry_point')
+        cfg.events.object_spawn.params['ik_params'] = deepcopy(reference_cfg.events.object_spawn.params['ik_params'])
     # Save the precise intentional changes; original Gym task and classes remain untouched.
     cfg = configure_sequence(cfg)
+    report['hand_start_params'] = deepcopy(cfg.events.object_spawn.params['ik_params'])
+    # Persist the full intentional instance delta for contract review.
+    def differences(before, after, prefix=''):
+        if isinstance(before, dict) and isinstance(after, dict):
+            return [item for key in sorted(before.keys() | after.keys())
+                    for item in differences(before.get(key),after.get(key),prefix+'.'+str(key))]
+        return [] if str(before) == str(after) else [dict(path=prefix,before=str(before),after=str(after))]
     cfg.seed,cfg.log_dir = args.seed,str(output.resolve())
     cfg.episode_length_s = args.stage_seconds
     cfg.sim.physx.gpu_found_lost_aggregate_pairs_capacity = min(cfg.sim.physx.gpu_found_lost_aggregate_pairs_capacity,2**20)
@@ -87,27 +119,35 @@ def run():
                                                 horizontal_aperture=24.,clipping_range=(.01,100.))))
     agent = load_cfg_from_registry(TASK,'rsl_rl_cfg_entry_point')
     agent = handle_deprecated_rsl_rl_cfg(agent,importlib.metadata.version('rsl-rl-lib'))
-    raw = ProfRevisionSequenceEnv(cfg)
+    configured_changes = differences(original_cfg,cfg.to_dict())
+    raw = (ProfRevisionClutterClearEnv if clutter_clear else ProfRevisionClearAndPullEnv if clear_pull else ProfRevisionSequenceEnv)(cfg)
     env = RslRlVecEnvWrapper(raw,clip_actions=agent.clip_actions)
     runner = CurriculumOnPolicyRunner(env,agent.to_dict(),log_dir=None,device=raw.device)
     runner.load(str(checkpoint))
     policy = runner.get_inference_policy(device=raw.device)
     obs = env.get_observations()
     assert obs['policy'].shape == (1,108) and obs['obstacles'].shape == (1,176)
-    assert int(raw._active_object_mask.sum()) == SEQUENCE_COUNT
-    assert raw._active_object_mask[0,:SEQUENCE_COUNT].all()
+    assert int(raw._active_object_mask.sum()) == object_count
+    assert raw._active_object_mask[0,:object_count].all()
     baseline_resets = raw.sequence_physical_resets
     report.update(status='playing',checkpoint_iteration=runner.current_learning_iteration,
+                  runtime_mro=[cls.__name__ for cls in type(raw).__mro__],
+                  state_type=type(raw._stabilize_state).__name__,
                   checkpoint_sha256=hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
                   start_xy_shelf_m=START_XY,goal_xy_shelf_m=GOAL_XY,
-                  initial_objects_w=raw.scene['object_collection'].data.object_link_state_w[0,:SEQUENCE_COUNT].tolist(),
+                  object_count=object_count,stage_count=SEQUENCE_COUNT,
+                  initial_objects_w=raw.scene['object_collection'].data.object_link_state_w[0,:object_count].tolist(),
                   initial_joints=raw.scene['robot'].data.joint_pos[0].tolist(),
                   initial_eef_position_w=raw.scene['ee_frame'].data.target_pos_w[0,0].tolist(),
                   physical_resets_before_play=baseline_resets,dt=raw.step_dt)
+    if clutter_clear:
+        report.update(reserved_hand_margin_m=raw._fast_layout.hand_margin_m,
+                      reserved_margin_min_m=float(raw._fast_layout.reserved_margin_m.min()))
     for name,asset in cfg.scene.object_collection.rigid_objects.items():
-        if name in list(cfg.scene.object_collection.rigid_objects)[:SEQUENCE_COUNT]:
+        if name in list(cfg.scene.object_collection.rigid_objects)[:object_count]:
             assert asset.spawn.kind_override == 'cylinder'
     (output/'config.json').write_text(json.dumps(dict(environment=cfg.to_dict(),agent=agent.to_dict()),default=str,indent=2),encoding='utf-8')
+    (output/'config_changes.json').write_text(json.dumps(configured_changes,indent=2),encoding='utf-8')
     if args.record:
         import imageio.v2 as imageio
         for name,(eye,target) in cameras.items():
@@ -145,14 +185,14 @@ def run():
             values = dict(step=tick,stage=stage+1,stage_after=raw.sequence_stage+1,target_id=stage,
                           action=action[0],reward=reward[0],done=done[0],
                           joint_pos=raw.scene['robot'].data.joint_pos[0],joint_vel=raw.scene['robot'].data.joint_vel[0],
-                          object_state=raw.scene['object_collection'].data.object_link_state_w[0,:SEQUENCE_COUNT],goal=goal,
+                          object_state=raw.scene['object_collection'].data.object_link_state_w[0,:object_count],goal=goal,
                           goal_dwell_seconds=(raw.sequence_records[-1]['goal_dwell_seconds'] if bool(done[0])
                                               else float(raw.sequence_goal_dwell_steps[0])*raw.step_dt),
                           distance=(raw.sequence_records[-1]['distance_m'] if bool(done[0])
                                     else raw._stabilize_state.distance[0]))
             for name,value in values.items():
                 trace[name].append(value.detach().cpu().numpy().copy() if isinstance(value,torch.Tensor) else value)
-            if args.record and ((tick+1)%args.record_every==0 or raw.sequence_finished):
+            if args.record and ((tick+1)%args.record_every==0 or raw.sequence_finished or (clear_pull and bool(done[0]))):
                 align_top()
                 raw.sim.render()
                 for name in cameras:
@@ -169,13 +209,14 @@ def run():
             if args.real_time:
                 time.sleep(max(0.,raw.step_dt-(time.perf_counter()-started)))
     np.savez_compressed(output/'trace.npz',**{key:np.asarray(value) for key,value in trace.items()})
-    report.update(status='physical_failure' if raw.sequence_failed else 'complete' if raw.sequence_finished else 'step_limit',
+    report.update(status=('stage_timeout' if raw.sequence_records[-1]['completion_reason']=='timeout' else 'physical_failure')
+                  if raw.sequence_failed else 'complete' if raw.sequence_finished else 'step_limit',
                   policy_steps=len(trace['step']),simulation_seconds=len(trace['step'])*raw.step_dt,video_frames=frames,
                   stage_results=raw.sequence_records,transitions=raw.sequence_transitions,
                   physical_resets_during_play=raw.sequence_physical_resets-baseline_resets,
-                  final_objects_w=raw.scene['object_collection'].data.object_link_state_w[0,:SEQUENCE_COUNT].tolist(),
+                  final_objects_w=raw.scene['object_collection'].data.object_link_state_w[0,:object_count].tolist(),
                   all_stages_success=len(raw.sequence_records)==SEQUENCE_COUNT and all(x['success'] for x in raw.sequence_records))
-    print('TWO_CYLINDER_SEQUENCE_RESULT '+json.dumps({key:report[key] for key in ('status','policy_steps','all_stages_success','physical_resets_during_play')}),flush=True)
+    print(('CLUTTER_CLEAR_SEQUENCE_RESULT ' if clutter_clear else 'CLEAR_AND_PULL_SEQUENCE_RESULT ' if clear_pull else 'TWO_CYLINDER_SEQUENCE_RESULT ')+json.dumps({key:report[key] for key in ('status','policy_steps','all_stages_success','physical_resets_during_play')}),flush=True)
 
 
 try:

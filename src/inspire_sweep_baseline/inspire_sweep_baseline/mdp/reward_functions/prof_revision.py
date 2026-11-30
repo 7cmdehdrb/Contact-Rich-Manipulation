@@ -9,6 +9,14 @@ def contact_formation(env):
     return env._formation
 
 
+def obstacle_all_contact_load(env):
+    return env._obstacle_protection.contact_rate
+
+
+def obstacle_obb_displacement_increment(env):
+    return env._obstacle_protection.displacement_increment / env.step_dt
+
+
 def precision_sweep_progress(env):
     return env._stabilize_state.precision_positive / env.step_dt
 

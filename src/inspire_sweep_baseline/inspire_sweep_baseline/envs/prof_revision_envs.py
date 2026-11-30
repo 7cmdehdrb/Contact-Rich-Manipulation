@@ -18,6 +18,9 @@ from ..mdp.observation_functions.stabilize_sweep import legacy_clipped_previous_
 from ..mdp.rewards.prof_revision import ProfRevisionV0_3_2RewardsCfg, ProfRevisionV0_3_3RewardsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionV0_3_4RewardsCfg
 from ..mdp.common.prof_revision_state import validate_precision_parameters
+from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
+from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV1EventsCfg
+from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV1RewardsCfg
 
 
 @configclass
@@ -303,3 +306,28 @@ class ProfRevisionHardV0_3_4IKEnvCfg(ProfRevisionV0_3_4EnvCfg):
                 or not 0 < p['outside_fraction'] < 1 or p['base_front_margin_m'] <= 0
                 or not math.isfinite(p['max_initial_condition']) or p['max_initial_condition'] <= 1):
             raise ValueError('Invalid fixed exterior hand start window or IK quality limit')
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV1EnvCfg(ProfRevisionHardV0_3_4IKEnvCfg):
+    scene: ProfRevisionShortSceneCfg = ProfRevisionShortSceneCfg(num_envs=2048, env_spacing=2.5)
+    events: ProfRevisionHardV0_3_4IKV1EventsCfg = ProfRevisionHardV0_3_4IKV1EventsCfg()
+    rewards: ProfRevisionHardV0_3_4IKV1RewardsCfg = ProfRevisionHardV0_3_4IKV1RewardsCfg()
+    reset_recovery_enabled: bool = True
+    reset_scene_round_budget: int = 2
+    reset_hand_batch_budget: int = 1
+    obstacle_free_force_n: float = 5.
+    obstacle_free_displacement_m: float = .01
+    obstacle_displacement_scale_m: float = .01
+
+    def __post_init__(self):
+        super().__post_init__()
+        # Parent pins the old force callable's params after RewardCfg creation.
+        self.rewards.obstacle_contact.params = {}
+        import math
+        if (not 1 <= self.reset_scene_round_budget <= 128
+                or not 1 <= self.reset_hand_batch_budget <= 8
+                or not math.isfinite(self.obstacle_free_force_n) or self.obstacle_free_force_n < 0
+                or not math.isfinite(self.obstacle_free_displacement_m) or self.obstacle_free_displacement_m < 0
+                or not math.isfinite(self.obstacle_displacement_scale_m) or self.obstacle_displacement_scale_m <= 0):
+            raise ValueError('Invalid short-call reset budget or obstacle cost parameters')
