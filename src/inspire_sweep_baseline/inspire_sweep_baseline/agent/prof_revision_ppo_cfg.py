@@ -94,6 +94,11 @@ class ProfRevisionHardV0_3_4IKV1PPORunnerCfg(ProfRevisionHardV0_3_4IKPPORunnerCf
 
 
 @configclass
+class ProfRevisionHardV0_3_4IKV2PPORunnerCfg(ProfRevisionHardV0_3_4IKV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_4_ik-v2'
+
+
+@configclass
 class ProfRevisionHardV0_3_3PPORunnerCfg(ProfRevisionV0_3_3PPORunnerCfg):
     experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_3'
 

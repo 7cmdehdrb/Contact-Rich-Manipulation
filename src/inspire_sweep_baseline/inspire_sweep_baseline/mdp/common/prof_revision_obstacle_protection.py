@@ -42,6 +42,20 @@ def displacement_potential(distance, free=.01, scale=.01):
     return ((distance-free).clamp_min(0.)/scale).square()
 
 
+def displacement_potential_increment(maximum, previous, free=.01, scale=.01, max_cost=None):
+    if max_cost is None:
+        # Preserve v1's original accounting exactly.
+        return (displacement_potential(maximum, free, scale)
+                - displacement_potential(previous, free, scale)).sum(-1)
+    # Bound before squaring to avoid overflow and inf-inf. An invalid tracked
+    # position exhausts the budget once rather than producing a nonfinite reward.
+    limit = free + scale*math.sqrt(max_cost)
+    def total(distance):
+        bounded = torch.nan_to_num(distance, nan=limit, posinf=limit, neginf=limit).clamp(0., limit)
+        return displacement_potential(bounded, free, scale).sum(-1).clamp_max(max_cost)
+    return (total(maximum)-total(previous)).clamp(0., max_cost)
+
+
 class ObstacleProtection:
     def __init__(self, env):
         self.env = env
@@ -124,9 +138,10 @@ class ObstacleProtection:
         # Invalid sensor data is conservative rather than silently free.
         rate = torch.where(self.sensor_valid, cost.sum(-1).clamp_max(100.), 100.)
         self.contact_rate.add_((rate-self.contact_rate)/self.samples)
-        potential = lambda x: displacement_potential(x, env.cfg.obstacle_free_displacement_m,
-                                                       env.cfg.obstacle_displacement_scale_m)
-        self.displacement_increment.copy_((potential(self.maximum)-potential(self.previous)).sum(-1))
+        self.displacement_increment.copy_(displacement_potential_increment(
+            self.maximum, self.previous, env.cfg.obstacle_free_displacement_m,
+            env.cfg.obstacle_displacement_scale_m,
+            getattr(env.cfg, 'obstacle_displacement_max_cost', None)))
 
     def metrics(self):
         return {'ObstacleProtection/contact_load_peak_n': self.loads.max(),

@@ -21,6 +21,7 @@ from ..mdp.common.prof_revision_state import validate_precision_parameters
 from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV1EventsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV1RewardsCfg
+from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV2RewardsCfg
 
 
 @configclass
@@ -331,3 +332,18 @@ class ProfRevisionHardV0_3_4IKV1EnvCfg(ProfRevisionHardV0_3_4IKEnvCfg):
                 or not math.isfinite(self.obstacle_free_displacement_m) or self.obstacle_free_displacement_m < 0
                 or not math.isfinite(self.obstacle_displacement_scale_m) or self.obstacle_displacement_scale_m <= 0):
             raise ValueError('Invalid short-call reset budget or obstacle cost parameters')
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV2EnvCfg(ProfRevisionHardV0_3_4IKV1EnvCfg):
+    """No free displacement; weaker event cost with an episode-wide ceiling."""
+
+    rewards: ProfRevisionHardV0_3_4IKV2RewardsCfg = ProfRevisionHardV0_3_4IKV2RewardsCfg()
+    obstacle_free_displacement_m: float = 0.
+    obstacle_displacement_max_cost: float = 100.
+
+    def __post_init__(self):
+        super().__post_init__()
+        import math
+        if not math.isfinite(self.obstacle_displacement_max_cost) or self.obstacle_displacement_max_cost <= 0:
+            raise ValueError('obstacle_displacement_max_cost must be finite and positive')

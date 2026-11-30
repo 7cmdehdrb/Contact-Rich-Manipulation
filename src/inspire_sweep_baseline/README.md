@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-11-30: **Hard-v0_3_4-IK-v2** 추가. IK-v1 상속, 변위 허용 거리만 1cm→0. 정규화 기준1cm/weight−1, 에피소드 전체 변위비용 상한100, 최대 변위 제곱의 증가량에 비용을 부과한다. [수식·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-30_prof_revision_hard_v0_3_4_ik_v2_implementation.md).
+
+```bash
+python src/inspire_sweep_baseline/scripts/train.py --task inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v2 --num_envs 2048 --headless
+```
+
 2026-11-30: **Hard-v0_3_4-IK-v1** 추가. 실제 호출 거리5–10cm와 선반 경계를 동시에 지키고, 장애물 전체 접촉 load 및 초기 가시OBB 중심의 최대변위 증가 비용을 사용한다. 변위허용1cm/weight−8, 도달 후 보상은 부모 유지. 배치 복구와 손 후보 재검사·재사용을 적용했다. 전체 task ID에는 부모와의 Gym 충돌을 피하는 namespace가 필요하다. [구현·GPU 시간·제약](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-30_prof_revision_hard_v0_3_4_ik_v1_implementation.md).
 
 ```powershell

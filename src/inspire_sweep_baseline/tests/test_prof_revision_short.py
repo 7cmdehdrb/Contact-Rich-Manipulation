@@ -42,6 +42,61 @@ def test_maximum_displacement_cost_telescopes_and_never_refunds(load_mdp):
         assert abs(float((-8*potential.diff()).sum())+32.) < 1e-10
 
 
+def test_zero_free_displacement_charges_tiny_new_maxima_without_refunds(load_mdp):
+    m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
+    path = torch.tensor([0., .001, .0005, .001, .01, .02], dtype=torch.float64)
+    potential = m.displacement_potential(path.cummax(0).values, free=0., scale=.01)
+    costs = -8*potential.diff()
+    torch.testing.assert_close(costs, torch.tensor([-.08, 0., 0., -7.92, -24.], dtype=torch.float64))
+    assert abs(float(costs.sum())+32.) < 1e-10
+    for steps in (2, 21, 201):
+        potential = m.displacement_potential(torch.linspace(0., .03, steps, dtype=torch.float64), free=0.)
+        assert abs(float((-8*potential.diff()).sum())+72.) < 1e-10
+
+
+def test_v2_episode_cost_cap_preserves_small_damage_and_step_independence(load_mdp):
+    m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
+    path = torch.tensor([0., .001, .0005, .01, .02, .03, .1, 1., .02], dtype=torch.float64)
+    maximum = path.cummax(0).values[:, None]
+    costs = -m.displacement_potential_increment(maximum[1:], maximum[:-1], free=0., max_cost=100.)
+    torch.testing.assert_close(costs, torch.tensor([-.01, 0., -.99, -3., -5., -91., 0., 0.], dtype=torch.float64))
+    assert abs(float(costs.sum())+100.) < 1e-10
+    for steps in (2, 21, 201):
+        maximum = torch.linspace(0., 1., steps, dtype=torch.float64)[:, None]
+        cost = m.displacement_potential_increment(maximum[1:], maximum[:-1], free=0., max_cost=100.)
+        assert abs(float(cost.sum())-100.) < 1e-10
+    # The budget covers all OBBs combined, rather than giving each slot 100.
+    maximum = torch.full((2, 16), .03)
+    cost = m.displacement_potential_increment(maximum, torch.zeros_like(maximum), free=0., max_cost=100.)
+    torch.testing.assert_close(cost, torch.full((2,), 100.))
+
+
+def test_v2_extreme_displacement_is_finite_at_reward_manager_boundary(load_mdp):
+    from types import SimpleNamespace
+    m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
+    rewards = importlib.import_module('_baseline_cpu_pkg.mdp.reward_functions.prof_revision')
+    extreme = torch.tensor([.1, 1., 1e30, float('inf'), float('nan')])[:, None].expand(-1, 16)
+    increment = m.displacement_potential_increment(extreme, torch.zeros_like(extreme), free=0., max_cost=100.)
+    torch.testing.assert_close(increment, torch.full((5,), 100.))
+    for dt in (.01, .02, .1):
+        env = SimpleNamespace(step_dt=dt, _obstacle_protection=SimpleNamespace(displacement_increment=increment))
+        actual = -1.*rewards.obstacle_obb_displacement_increment(env)*dt
+        torch.testing.assert_close(actual, torch.full((5,), -100.))
+        assert torch.isfinite(actual).all()
+    # Further substeps/reward reads cannot charge the same saturated event again.
+    repeated = m.displacement_potential_increment(extreme, extreme, free=0., max_cost=100.)
+    torch.testing.assert_close(repeated, torch.zeros(5))
+
+
+def test_uncapped_v1_increment_remains_bitwise_equal(load_mdp):
+    m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
+    previous = torch.rand(64, 16, generator=torch.Generator().manual_seed(7))*.05
+    maximum = previous + .03
+    expected = (m.displacement_potential(maximum)-m.displacement_potential(previous)).sum(-1)
+    actual = m.displacement_potential_increment(maximum, previous)
+    assert torch.equal(actual, expected)
+
+
 def test_obb_reset_uses_source_mapping_and_partial_reset(load_mdp, make_env):
     from types import SimpleNamespace
     m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
