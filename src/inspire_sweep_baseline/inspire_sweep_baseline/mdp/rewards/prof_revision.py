@@ -114,3 +114,10 @@ class ProfRevisionHardV0_3_4IKV2RewardsCfg(ProfRevisionHardV0_3_4IKV1RewardsCfg)
 @configclass
 class ProfRevisionHardV0_3_4IKV3RewardsCfg(ProfRevisionHardV0_3_4IKV2RewardsCfg):
     obstacle_displacement = RewTerm(func=obstacle_obb_displacement_increment, weight=-.5)
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV4RewardsCfg(ProfRevisionV0_3_4RewardsCfg):
+    """Original Hard-IK rewards with exactly v2/v3's all-contact load cost."""
+
+    obstacle_contact = RewTerm(func=obstacle_all_contact_load, weight=-.04)

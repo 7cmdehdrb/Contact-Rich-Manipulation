@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-12-01: **Hard-v0_3_4-IK-v4**는 원본 Hard-IK를 직접 상속한다. 장애물 힘 비용은 v2·v3와 동일한 전체 접촉 load(접촉점 normal/friction 크기 합+정적normal 잔차)를 사용하고, 변위 비용은 원본의 현재 3D 변위 제곱합/weight −300/raw cap .04를 유지한다. 물체 배치·크기 .9–1.5·목표 5–10cm·밀기 반대편 손 시작·외부 전환·reset 복구는 v3와 같다. CPU119개, 실제CUDA16환경 reset/step/부분reset 및 팔 단독 접촉 검사 통과. [전체 계약·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-01_prof_revision_hard_v0_3_4_ik_v4_implementation.md).
+
+```bash
+python src/inspire_sweep_baseline/scripts/train.py --task inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v4 --num_envs 2048 --headless
+```
+
 v3 최신: 손 전체가 타겟의 밀기 반대쪽 Y에3mm 이상 떨어져 시작하고 내부 실패 시 같은command로 외부를 시도한다. 캐시도 재검사한다. 새seed647199179·실제64후보 방향위반0개/CPU77개 통과. [새 랜덤20개 갤러리](../../outputs/hard_ik_v3_push_side_photos_20261201/index.html) · [전체ZIP](../../outputs/hard_ik_v3_push_side_photos_20261201/initial_20_photos.zip).
 
 v3 촬영 후속: 확대물체의 비활성주차 간격을 실제bounds에 맞춰 v3에서만 자동확장했다. 실제CUDA64환경reset/렌더·CPU71개검사 통과. [초기상태20개 갤러리](../../outputs/hard_ik_v3_initial_photos_20261201/index.html) · [사진ZIP](../../outputs/hard_ik_v3_initial_photos_20261201/initial_20_photos.zip).

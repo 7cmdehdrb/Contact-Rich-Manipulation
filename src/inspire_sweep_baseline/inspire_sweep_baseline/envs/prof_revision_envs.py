@@ -24,6 +24,7 @@ from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV1RewardsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV2RewardsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV3RewardsCfg
 from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV3EventsCfg
+from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV4RewardsCfg
 
 
 @configclass
@@ -363,5 +364,30 @@ class ProfRevisionHardV0_3_4IKV3EnvCfg(ProfRevisionHardV0_3_4IKV2EnvCfg):
         super().__post_init__()
         # Cook each physical body at its sampled size before collecting bounds.
         # Startup derives spawn Z, footprint and IK collision checks from them.
+        for obj in self.scene.object_collection.rigid_objects.values():
+            obj.spawn.scale_range = (.9, 1.5)
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV4EnvCfg(ProfRevisionHardV0_3_4IKEnvCfg):
+    """Original IK displacement, v2/v3 contact loads and v3 initialization."""
+
+    scene: ProfRevisionShortSceneCfg = ProfRevisionShortSceneCfg(num_envs=2048, env_spacing=2.5)
+    events: ProfRevisionHardV0_3_4IKV3EventsCfg = ProfRevisionHardV0_3_4IKV3EventsCfg()
+    rewards: ProfRevisionHardV0_3_4IKV4RewardsCfg = ProfRevisionHardV0_3_4IKV4RewardsCfg()
+    reset_recovery_enabled: bool = True
+    reset_scene_round_budget: int = 2
+    reset_hand_batch_budget: int = 1
+    adaptive_inactive_parking: bool = True
+    obstacle_free_force_n: float = 5.
+    # ObstacleProtection also exposes displacement diagnostics. The reward
+    # itself uses the original current-position cost, not these cached deltas.
+    obstacle_free_displacement_m: float = 0.
+    obstacle_displacement_scale_m: float = .01
+    obstacle_displacement_max_cost: float = 100.
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.obstacle_contact.params = {}
         for obj in self.scene.object_collection.rigid_objects.values():
             obj.spawn.scale_range = (.9, 1.5)

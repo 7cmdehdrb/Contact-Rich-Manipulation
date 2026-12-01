@@ -10,7 +10,7 @@ def _load_points(force: wp.array(dtype=float), normals: wp.array(dtype=wp.vec3),
                  count: wp.array2d(dtype=wp.int64), start: wp.array2d(dtype=wp.int64),
                  friction: wp.array(dtype=wp.vec3), fcount: wp.array2d(dtype=wp.int64),
                  fstart: wp.array2d(dtype=wp.int64), all_normal: wp.array(dtype=wp.vec3),
-                 loads: wp.array2d(dtype=float), static: wp.array2d(dtype=float),
+                 loads: wp.array2d(dtype=float), static_load: wp.array2d(dtype=float),
                  valid: wp.array2d(dtype=wp.bool), slot: int):
     row = wp.tid()
     normal_sum, magnitude = wp.vec3(0.), float(0.)
@@ -33,7 +33,7 @@ def _load_points(force: wp.array(dtype=float), normals: wp.array(dtype=wp.vec3),
     residual = wp.length(all_normal[row]-normal_sum)
     magnitude += residual
     ok = ok and wp.isfinite(magnitude)
-    static[row, slot] = residual
+    static_load[row, slot] = residual
     loads[row, slot] = magnitude if ok else float(0.)
     valid[row, slot] = ok
 
