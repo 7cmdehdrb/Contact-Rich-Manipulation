@@ -17,6 +17,21 @@ sys.path.insert(0, str(SCRIPTS))
 from extract_sweep_results import SECTORS, extract, goal_sector
 
 
+@pytest.mark.parametrize('angle,quadrant', [
+    (0, 'Q1'), (44.999, 'Q1'), (45, 'Q4'), (45.001, 'Q4'),
+    (90, 'Q4'), (134.999, 'Q4'), (135, 'Q3'), (135.001, 'Q3'),
+    (180, 'Q3'), (224.999, 'Q3'), (225, 'Q2'), (225.001, 'Q2'),
+    (270, 'Q2'), (314.999, 'Q2'), (315, 'Q1'), (315.001, 'Q1'), (359.999, 'Q1')])
+def test_initial_target_clock_quadrants(angle, quadrant):
+    from plot_prof_revision_quadrants import clock_quadrant
+    radians = math.radians(angle)
+    initial = np.array([.07, -.03])
+    goal = initial + [-.1 * math.cos(radians), .1 * math.sin(radians)]
+    assert clock_quadrant(*(goal-initial)) == quadrant
+    assert clock_quadrant(0., 0.) == 'undefined'
+    assert clock_quadrant(float('nan'), 1.) == 'undefined'
+
+
 @pytest.mark.parametrize('angle,sector', [(0, '11-1'), (29.99, '11-1'), (30, '1-3'),
     (90, '3-5'), (150, '5-7'), (210, '7-9'), (270, '9-11'), (330, '11-1'), (359, '11-1')])
 def test_direction_boundaries(angle, sector):

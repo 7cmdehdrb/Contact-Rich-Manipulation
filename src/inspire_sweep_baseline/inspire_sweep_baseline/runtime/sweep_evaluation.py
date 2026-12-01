@@ -36,6 +36,14 @@ class SweepEvaluationProbe:
         env.reward_manager.compute = compute
 
     def _contact_config(self):
+        self.prof_revision = any(
+            cls.__name__ == 'ProfRevisionEnv'
+            and cls.__module__ == 'inspire_sweep_baseline.runtime.prof_revision'
+            for cls in type(self.env).__mro__)
+        if self.prof_revision:
+            self.contact_term = None
+            self.contact_kind = 'prof_revision_normal_load_any_substep_2_of_3_policy_steps'
+            return self.env.reward_manager.get_term_cfg('sweep_progress')
         manager = self.env.reward_manager
         # These are explicit adapters for existing semantics, not reward>0 tests.
         windows = {'GoalContactMaintenance', 'TargetContactMaintenance', 'TargetContactDecayMaintenance'}
@@ -66,20 +74,75 @@ class SweepEvaluationProbe:
         new = env.episode_length_buf == 0
         data = env.scene['object_collection'].data
         ids = env.target_id[:, 0].long()
-        self.initial[new] = data.object_pos_w[self.rows, ids][new]
+        position = (env._obb_live_pos_w if self.prof_revision
+                    else data.object_pos_w[self.rows, ids])
+        self.initial[new] = position[new]
         shelf = env.scene['shelf'].data
         self.shelf_pos[new] = shelf.root_pos_w[new]
         self.shelf_quat[new] = shelf.root_quat_w[new]
 
     def capture(self):
         from isaaclab.utils.math import quat_apply_inverse
-        from ..mdp.common.contact_sweep_clutter_fusion import SHELF_SURFACE_HEIGHT
-        from ..mdp.common.contact_sweep_clutter_fusion_contacts import object_hand_sensor_name
 
         env = self.env
         if self.last_step == env.common_step_counter:
             raise RuntimeError('Evaluation probe sampled twice in one policy step')
         self.last_step = env.common_step_counter
+        objects = env.scene['object_collection']
+        ids = env.target_id[:, 0].long()
+        if self.prof_revision:
+            contacts = env._stabilize_contacts
+            if contacts.samples != env.cfg.decimation:
+                raise RuntimeError('Incomplete Prof Revision physics contact samples')
+            resultant_force = (contacts.force_sum / contacts.samples).norm(dim=-1)
+            pair_force = contacts.load
+            fresh = contacts.all_valid
+            height_valid = torch.ones_like(fresh)
+            instant = contacts.contact & contacts.all_valid
+            accepted = env._stabilize_state.contact_recognized
+            credit = torch.full_like(resultant_force, float('nan'))
+        else:
+            resultant_force, pair_force, fresh, height_valid, instant, accepted, credit = self._legacy_contact()
+
+        def local(position):
+            return quat_apply_inverse(self.shelf_quat, position - self.shelf_pos)
+
+        manager = env.termination_manager
+        sample = {
+            'env_id': self.rows, 'episode_id': self.completed.clone(),
+            'episode_step': env.episode_length_buf.clone(),
+            'global_step': torch.full_like(self.rows, env.common_step_counter),
+            'initial_shelf': local(self.initial),
+            'goal_shelf': local(env.command_manager.get_command('target_goal_pos')[:, :3]),
+            'object_shelf': local(env._obb_live_pos_w if self.prof_revision else objects.data.object_pos_w[self.rows, ids]),
+            'velocity_w': objects.data.object_lin_vel_w[self.rows, ids],
+            'target_id': ids, 'shelf_pos_w': self.shelf_pos, 'shelf_quat_w': self.shelf_quat,
+            'force_resultant_n': resultant_force, 'force_pair_sum_n': pair_force,
+            'sensor_fresh': fresh, 'height_valid': height_valid,
+            'contact_instant': instant, 'contact_accepted': accepted,
+            'contact_reward_credit': credit,
+            'terminated': manager.terminated, 'time_out': manager.time_outs,
+            'horizon_reached': env.episode_length_buf >= env.max_episode_length,
+        }
+        if self.prof_revision:
+            sample['contact_any_substep'] = contacts.contact
+            sample['contact_all_valid'] = contacts.all_valid
+            sample['native_distance_xy_m'] = env._stabilize_state.distance
+        for name in manager.active_terms:
+            sample['term__' + name] = manager.get_term(name)
+        active = self.completed < self.quota
+        cpu = {key: value[active].detach().cpu().numpy().copy() for key, value in sample.items()}
+        self.pending.append(cpu)
+        self.samples += len(cpu['env_id'])
+        self.completed += (manager.dones & active).long()
+        if len(self.pending) >= self.chunk_steps:
+            self.flush()
+
+    def _legacy_contact(self):
+        from ..mdp.common.contact_sweep_clutter_fusion import SHELF_SURFACE_HEIGHT
+        from ..mdp.common.contact_sweep_clutter_fusion_contacts import object_hand_sensor_name
+
+        env = self.env
         objects = env.scene['object_collection']
         ids = env.target_id[:, 0].long()
         matrices = torch.stack([env.scene[object_hand_sensor_name(name)].data.force_matrix_w
@@ -106,37 +169,7 @@ class SweepEvaluationProbe:
             accepted = instant
             credit = torch.full_like(force, float('nan'))
 
-        def local(position):
-            return quat_apply_inverse(self.shelf_quat, position - self.shelf_pos)
-
-        manager = env.termination_manager
-        sample = {
-            'env_id': self.rows, 'episode_id': self.completed.clone(),
-            'episode_step': env.episode_length_buf.clone(),
-            'global_step': torch.full_like(self.rows, env.common_step_counter),
-            'initial_shelf': local(self.initial),
-            'goal_shelf': local(env.command_manager.get_command('target_goal_pos')[:, :3]),
-            'object_shelf': local(objects.data.object_pos_w[self.rows, ids]),
-            'velocity_w': objects.data.object_lin_vel_w[self.rows, ids],
-            'target_id': ids, 'shelf_pos_w': self.shelf_pos, 'shelf_quat_w': self.shelf_quat,
-            'force_resultant_n': resultant_force, 'force_pair_sum_n': pair_force,
-            'sensor_fresh': fresh, 'height_valid': height_valid,
-            'contact_instant': instant, 'contact_accepted': accepted,
-            'contact_reward_credit': credit,
-            'terminated': manager.terminated, 'time_out': manager.time_outs,
-            # Distinguish time-limit expiry from other terms marked time_out.
-            'horizon_reached': env.episode_length_buf >= env.max_episode_length,
-        }
-        for name in manager.active_terms:
-            sample['term__' + name] = manager.get_term(name)
-        active = self.completed < self.quota
-        # Boolean indexing copies tensors before reset mutates any live buffers.
-        cpu = {key: value[active].detach().cpu().numpy().copy() for key, value in sample.items()}
-        self.pending.append(cpu)
-        self.samples += len(cpu['env_id'])
-        self.completed += (manager.dones & active).long()
-        if len(self.pending) >= self.chunk_steps:
-            self.flush()
+        return resultant_force, pair_force, fresh, height_valid, instant, accepted, credit
 
     def flush(self):
         if self.pending:

@@ -24,6 +24,8 @@ from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV1RewardsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV2RewardsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV3RewardsCfg
 from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV3EventsCfg
+from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV3_1EventsCfg
+from ..mdp.observations.prof_revision import ProfRevisionPerceivedObservationsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV4RewardsCfg
 
 
@@ -366,6 +368,18 @@ class ProfRevisionHardV0_3_4IKV3EnvCfg(ProfRevisionHardV0_3_4IKV2EnvCfg):
         # Startup derives spawn Z, footprint and IK collision checks from them.
         for obj in self.scene.object_collection.rigid_objects.values():
             obj.spawn.scale_range = (.9, 1.5)
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3_1EnvCfg(ProfRevisionHardV0_3_4IKV3EnvCfg):
+    """Eight target shapes and frozen noisy perception; all v3 physics retained."""
+
+    events: ProfRevisionHardV0_3_4IKV3_1EventsCfg = ProfRevisionHardV0_3_4IKV3_1EventsCfg()
+    observations: ProfRevisionPerceivedObservationsCfg = ProfRevisionPerceivedObservationsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.object_collection.rigid_objects['mass_cylinder'].spawn.kind_override = None
 
 
 @configclass

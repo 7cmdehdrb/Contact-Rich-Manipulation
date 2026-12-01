@@ -70,3 +70,12 @@ class ProfRevisionHardV0_3_4IKV3EventsCfg(ProfRevisionHardV0_3_4IKV1EventsCfg):
         p.update(outside_reference=True, opposite_push_side=True,
                  outside_x_bounds=tuple(.2+v for v in p['front_clearance']),
                  outside_y_min_m=p['lateral_offset'][0])
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3_1EventsCfg(ProfRevisionHardV0_3_4IKV3EventsCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        from ..event_functions.prof_revision import reset_perceived_scene
+        self.object_spawn.func = reset_perceived_scene
+        self.object_spawn.params.update(position_std_m=.003, size_std_fraction=.03, angle_std_deg=2.)

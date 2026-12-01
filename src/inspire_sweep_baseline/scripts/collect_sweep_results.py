@@ -34,6 +34,8 @@ def main():
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--agent', default='rsl_rl_cfg_entry_point')
+    parser.add_argument('--gpu-found-lost-pairs-capacity', type=int,
+                        help='Optional PhysX buffer capacity for memory-constrained evaluation.')
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
     if min(args.num_envs, args.episodes_per_env, args.chunk_steps) < 1 or (args.max_steps is not None and args.max_steps < 1):
@@ -96,6 +98,13 @@ def main():
         if args.device is not None:
             agent.device = args.device
         cfg.log_dir = str(output)
+        if args.gpu_found_lost_pairs_capacity is not None:
+            if args.gpu_found_lost_pairs_capacity < 1:
+                raise ValueError('PhysX buffer capacity must be positive')
+            report['physx_found_lost_pairs_capacity'] = [
+                cfg.sim.physx.gpu_found_lost_aggregate_pairs_capacity,
+                args.gpu_found_lost_pairs_capacity]
+            cfg.sim.physx.gpu_found_lost_aggregate_pairs_capacity = args.gpu_found_lost_pairs_capacity
         # Keep the registered EnvCfg/Managers; no play-only debug overlays/exports.
         env = RslRlVecEnvWrapper(gym.make(args.task, cfg=cfg), clip_actions=agent.clip_actions)
         runners = {'OnPolicyRunner': OnPolicyRunner, 'CurriculumOnPolicyRunner': CurriculumOnPolicyRunner,
@@ -113,6 +122,11 @@ def main():
         dump_yaml(str(output / 'env.yaml'), cfg)
         dump_yaml(str(output / 'agent.yaml'), agent)
         probe = SweepEvaluationProbe(env.unwrapped, raw, args.episodes_per_env, args.chunk_steps)
+        if probe.prof_revision:
+            report.update(position='tracked initial visible OBB center, same point as native success',
+                          sampling='after reward, before reset, per policy step; contact includes both physics substeps',
+                          contact_semantics='normal load >= .01N in any valid substep; all substeps valid; at least 2 of last 3 policy steps; no EEF height gate',
+                          force_pair_sum_n='final physics substep normal load; contact boolean uses both substeps')
         report.update(control_dt_s=env.unwrapped.step_dt, physics_dt_s=env.unwrapped.physics_dt,
                       max_episode_length=env.unwrapped.max_episode_length,
                       checkpoint_iteration=runner.current_learning_iteration,

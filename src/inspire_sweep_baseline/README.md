@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-12-01: **Hard-v0_3_4-IK-v3-1**은 v3를 직접 상속한다. 타겟 8종 랜덤 선택과 초기 타겟·장애물 OBB 인식 노이즈를 추가하고, 기존 물리 scale 0.9–1.5와 가시 OBB 중심 기반 보상·성공을 유지한다. [상세 계약·검증·실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-01_prof_revision_hard_v0_3_4_ik_v3_1_implementation.md).
+
+```powershell
+python src/inspire_sweep_baseline/scripts/train.py --task inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v3-1 --num_envs 2048 --headless
+```
+
 2026-12-01: **Hard-v0_3_4-IK-v4**는 원본 Hard-IK를 직접 상속한다. 장애물 힘 비용은 v2·v3와 동일한 전체 접촉 load(접촉점 normal/friction 크기 합+정적normal 잔차)를 사용하고, 변위 비용은 원본의 현재 3D 변위 제곱합/weight −300/raw cap .04를 유지한다. 물체 배치·크기 .9–1.5·목표 5–10cm·밀기 반대편 손 시작·외부 전환·reset 복구는 v3와 같다. CPU119개, 실제CUDA16환경 reset/step/부분reset 및 팔 단독 접촉 검사 통과. [전체 계약·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-01_prof_revision_hard_v0_3_4_ik_v4_implementation.md).
 
 ```bash

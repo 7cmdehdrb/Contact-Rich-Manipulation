@@ -145,6 +145,23 @@ def reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.02,
             env._reset_diagnostics['Reset/layout_resamples'] = env._initial_pose_metrics['Reset/hand_command_resamples']
 
 
+def reset_perceived_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.02,
+                          excluded_x_half_angle=0., min_goal_distance=.06, max_goal_distance=.12,
+                          observation_noise=.01, visibility_threshold=.35,
+                          visibility_flip_probability=.01, observation_swap_probability=.1,
+                          position_std_m=.003, size_std_fraction=.03, angle_std_deg=2.):
+    """v3-1: native reset, followed by one frozen perception error sample."""
+    reset_scene(env, env_ids, ik_params, spawn_radius, edge_clearance, excluded_x_half_angle,
+                min_goal_distance, max_goal_distance, observation_noise, visibility_threshold,
+                visibility_flip_probability, observation_swap_probability)
+    from ..observation_functions.prof_revision import cache_perceived_obbs
+    ids = (torch.arange(env.num_envs, device=env.device) if env_ids is None else
+           torch.as_tensor(env_ids, device=env.device, dtype=torch.long))
+    if len(ids):
+        cache_perceived_obbs(env, ids, position_std_m=position_std_m,
+                            size_std_fraction=size_std_fraction, angle_std_deg=angle_std_deg)
+
+
 def reset_hard_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.02,
                      excluded_x_half_angle=0., min_goal_distance=.05, max_goal_distance=None,
                      observation_noise=.01, visibility_threshold=.35,

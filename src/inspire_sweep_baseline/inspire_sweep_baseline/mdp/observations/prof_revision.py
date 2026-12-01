@@ -47,3 +47,10 @@ class ProfRevisionObservationsCfg:
     obstacles: ObstaclesCfg = ObstaclesCfg()
     critic = None
     critic_obstacles = None
+
+
+@configclass
+class ProfRevisionPerceivedObservationsCfg(ProfRevisionObservationsCfg):
+    def __post_init__(self):
+        self.policy.target_obs_state.params = {'perceived': True}
+        self.obstacles.initial_positions.params = {'perceived': True}
