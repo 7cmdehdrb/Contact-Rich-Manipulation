@@ -273,7 +273,12 @@ def test_inactive_positions(env) -> torch.Tensor:
         from isaaclab.utils.math import quat_apply_inverse
         bounds = env._revision_bounds_t
         radius = bounds.abs().amax(-2).norm(dim=-1).amax()
-        if bounds.shape[1:] != (17, 2, 3) or float(radius) * 2 + .002 >= .45:
+        spacing = .45
+        if getattr(env.cfg, 'adaptive_inactive_parking', False):
+            # Large-object children keep the same rear parking origin and Z,
+            # expanding only the unused-body grid with a certified 2mm gap.
+            spacing = max(spacing, float(radius)*2 + .004)
+        if bounds.shape[1:] != (17, 2, 3) or float(radius) * 2 + .002 >= spacing:
             raise ValueError('Test parking requires seventeen bodies with radius below 22.4cm')
         if not env.cfg.scene.filter_collisions:
             raise ValueError('Test parking requires inter-environment collision filtering')
@@ -282,8 +287,8 @@ def test_inactive_positions(env) -> torch.Tensor:
             raise ValueError('Test parking overlaps the conservative robot reach bound')
         slot = torch.arange(16, device=bounds.device)
         relative = bounds.new_zeros(17, 3)
-        relative[1:, 0] = 3. + .45 * (slot // 4)
-        relative[1:, 1] = .45 * (slot % 4 - 1.5)
+        relative[1:, 0] = 3. + spacing * (slot // 4)
+        relative[1:, 1] = spacing * (slot % 4 - 1.5)
         relative[1:, 2] = 1.1
         shelf = env.scene['shelf'].data.default_root_state
         env._test_inactive_positions = quat_apply_inverse(

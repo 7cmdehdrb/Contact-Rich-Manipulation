@@ -98,6 +98,74 @@ def params():
                 hand_drive_bounds=((0., .3), (0., .55), (0., .55), (0., .55), (0., .5), (0., .15)))
 
 
+def test_v3_real_hand_ik_with_15cm_target_keeps_safe_inside_and_reference_outside(real_hand, tmp_path):
+    import warp as wp
+    wp.config.kernel_cache_dir = str(tmp_path/'warp')
+    m, env, model, d = real_hand
+    ik = importlib.import_module('_baseline_cpu_pkg.mdp.common.wrench_refactor_ik')
+    warp = importlib.import_module('_baseline_cpu_pkg.mdp.common.wrench_refactor_warp_ik')
+    chain = ik.ResetArmIK.__new__(ik.ResetArmIK)
+    chain.offset_pos, chain.offset_quat = torch.tensor(d['offset_pos']), torch.tensor(d['offset_quat'])
+    chain.joints = [(*f, int(axis) if int(column) >= 0 else None, int(column) if int(column) >= 0 else None)
+                   for f, axis, column in zip(zip(*d['ik']['frames']), d['ik']['axes'], d['ik']['columns'])]
+    n = 64
+    env.num_envs = n
+    env.scene['robot'].data.default_joint_pos = d['default_joint_pos'].expand(n, -1).clone()
+    env._fast_initial = d['initial'].expand(n, -1).clone()
+    env._fast_limits = d['limits'].expand(n, -1, -1).clone()
+    env._fast_ik = warp.WarpResetArmIK(chain)
+    env._revision_bounds_t = torch.tensor([[-.06, -.06, -.075], [.06, .06, .075]]).expand(n, 17, 2, 3).clone()
+    env._refactor_spawn_z = 1.05-env._revision_bounds_t[..., 0, 2]
+    target = torch.zeros(n, 3)
+    target[:, 2] = env._refactor_spawn_z[:, 0]
+    goal = target[:, :2].clone()
+    goal[:, 1] = torch.where(torch.arange(n) % 2 == 0, .075, -.075)
+    outside = torch.arange(n) % 4 < 2
+    settings = dict(params(), outside_reference=True, outside_x_bounds=(.28, .30),
+        outside_y_min_m=.1, base_front_margin_m=.05, max_initial_condition=80., opposite_push_side=True)
+    values = [v.expand(n, -1).clone() for v in (d['args'][5], *d['args'][7:])]
+    result, reservation = m.select_hand_start(env, torch.arange(n), target, goal, *values, settings, outside)
+    accepted = result['complete']
+    assert (accepted & outside).any() and (accepted & ~outside).any()
+    assert (result['pe'][accepted] < .0005).all() and (result['re'][accepted] < .003).all()
+    assert (result['condition'][accepted] <= 80.).all()
+    exterior = accepted & outside
+    assert m.reference_outside_valid(result['pose'][exterior, None], target[exterior], goal[exterior], settings).all()
+    assert torch.isfinite(reservation['hand_half']).all()
+    center, half = reservation['hand_center'][accepted], reservation['hand_half'][accepted]
+    assert (m.opposite_push_side_clearance(center-half, center+half, target[accepted],
+        torch.full_like(target[accepted], .06), goal[accepted]) >= .003).all()
+
+
+def test_v3_exterior_matches_reference_target_side_and_preserves_interior(load_mdp):
+    pose = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_initial_pose')
+    n = 1024
+    target = torch.zeros(n, 3)
+    target[:, 1] = torch.linspace(-.34, .34, n)
+    goal = target[:, :2].clone()
+    goal[::3, 1] += .06
+    goal[1::3, 1] -= .06  # zero delta is the reference's +Y side.
+    outside = torch.arange(n) % 2 == 0
+    base = torch.full((n,), .7)
+    old = dict(initial_x_bounds=(-.2, .3), outside_x_bounds=(.25, .50),
+        front_y_bounds=(-.45, .45), outside_y_min_m=.12, base_front_margin_m=.05)
+    new = dict(old, outside_reference=True, outside_x_bounds=(.28, .30),
+        outside_y_min_m=.1, front_clearance=(.08, .1), lateral_offset=(.1, .18))
+    before = pose.hand_start_candidates(base, outside, torch.Generator().manual_seed(57), old)
+    after = pose.hand_start_candidates(base, outside, torch.Generator().manual_seed(57), new,
+                                       target=target, goal=goal)
+    assert torch.equal(before[~outside], after[~outside])
+    assert pose.reference_outside_valid(after[outside], target[outside], goal[outside], new).all()
+    assert (after[outside, :, 1].abs() > .45).any()  # target-relative, not shelf-centered.
+    # Cached poses must be rejected after changing the target or push side.
+    reversed_goal = 2*target[:, :2]-goal
+    changed = outside & ((goal[:, 1]-target[:, 1]).abs() > 0)
+    assert not pose.reference_outside_valid(after[changed], target[changed], reversed_goal[changed], new).any()
+    shifted = target.clone()
+    shifted[:, 1] += .3
+    assert not pose.reference_outside_valid(after[outside], shifted[outside], goal[outside], new).any()
+
+
 def test_wide_100k_samples_and_independent_footprint_oracle(layout):
     n = 100000
     rng = torch.Generator().manual_seed(20261128)

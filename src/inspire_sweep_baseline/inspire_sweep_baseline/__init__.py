@@ -1849,3 +1849,13 @@ gym.register(
         'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV2PPORunnerCfg',
     },
 )
+
+gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v3',
+    entry_point='inspire_sweep_baseline.runtime.prof_revision:ProfRevisionHardV0_3_4IKV1Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_revision_envs:ProfRevisionHardV0_3_4IKV3EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV3PPORunnerCfg',
+    },
+)

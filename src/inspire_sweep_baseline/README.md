@@ -1,5 +1,15 @@
 # Inspire Sweep Baseline
 
+v3 최신: 손 전체가 타겟의 밀기 반대쪽 Y에3mm 이상 떨어져 시작하고 내부 실패 시 같은command로 외부를 시도한다. 캐시도 재검사한다. 새seed647199179·실제64후보 방향위반0개/CPU77개 통과. [새 랜덤20개 갤러리](../../outputs/hard_ik_v3_push_side_photos_20261201/index.html) · [전체ZIP](../../outputs/hard_ik_v3_push_side_photos_20261201/initial_20_photos.zip).
+
+v3 촬영 후속: 확대물체의 비활성주차 간격을 실제bounds에 맞춰 v3에서만 자동확장했다. 실제CUDA64환경reset/렌더·CPU71개검사 통과. [초기상태20개 갤러리](../../outputs/hard_ik_v3_initial_photos_20261201/index.html) · [사진ZIP](../../outputs/hard_ik_v3_initial_photos_20261201/initial_20_photos.zip).
+
+2026-12-01: **Hard-v0_3_4-IK-v3** 추가. v2 직접 상속, 전체 접촉력 비용 유지·장애물 변위 weight−.5·일반 v0_3_4의 target-relative 외부 IK·전체 물체 scale .9–1.5. 크기별 bounds로 바닥 높이와 배치 경계를 계산한다. [계약·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-01_prof_revision_hard_v0_3_4_ik_v3_implementation.md).
+
+```bash
+python src/inspire_sweep_baseline/scripts/train.py --task inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v3 --num_envs 2048 --headless
+```
+
 2026-11-30: **Hard-v0_3_4-IK-v2** 추가. IK-v1 상속, 변위 허용 거리만 1cm→0. 정규화 기준1cm/weight−1, 에피소드 전체 변위비용 상한100, 최대 변위 제곱의 증가량에 비용을 부과한다. [수식·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-11-30_prof_revision_hard_v0_3_4_ik_v2_implementation.md).
 
 ```bash

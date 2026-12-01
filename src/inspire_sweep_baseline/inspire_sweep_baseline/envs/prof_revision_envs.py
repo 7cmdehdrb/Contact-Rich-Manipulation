@@ -22,6 +22,8 @@ from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV1EventsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV1RewardsCfg
 from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV2RewardsCfg
+from ..mdp.rewards.prof_revision import ProfRevisionHardV0_3_4IKV3RewardsCfg
+from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV3EventsCfg
 
 
 @configclass
@@ -347,3 +349,19 @@ class ProfRevisionHardV0_3_4IKV2EnvCfg(ProfRevisionHardV0_3_4IKV1EnvCfg):
         import math
         if not math.isfinite(self.obstacle_displacement_max_cost) or self.obstacle_displacement_max_cost <= 0:
             raise ValueError('obstacle_displacement_max_cost must be finite and positive')
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3EnvCfg(ProfRevisionHardV0_3_4IKV2EnvCfg):
+    """Larger physical objects, reference exterior starts and half damage cost."""
+
+    events: ProfRevisionHardV0_3_4IKV3EventsCfg = ProfRevisionHardV0_3_4IKV3EventsCfg()
+    rewards: ProfRevisionHardV0_3_4IKV3RewardsCfg = ProfRevisionHardV0_3_4IKV3RewardsCfg()
+    adaptive_inactive_parking: bool = True
+
+    def __post_init__(self):
+        super().__post_init__()
+        # Cook each physical body at its sampled size before collecting bounds.
+        # Startup derives spawn Z, footprint and IK collision checks from them.
+        for obj in self.scene.object_collection.rigid_objects.values():
+            obj.spawn.scale_range = (.9, 1.5)

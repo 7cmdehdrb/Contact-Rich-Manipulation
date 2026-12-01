@@ -6,6 +6,7 @@ after PhysX cooking; reset changes their poses and active obstacle membership.
 """
 
 from collections.abc import Callable
+import math
 import re
 import random
 
@@ -189,8 +190,9 @@ def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, *
     import carb
 
     del kwargs
-    if tuple(cfg.scale_range) != (.9, 1.1):
-        raise ValueError("Revision object scale range must be 0.9 to 1.1")
+    if (len(cfg.scale_range) != 2 or not all(math.isfinite(v) for v in cfg.scale_range)
+            or not 0 < cfg.scale_range[0] <= cfg.scale_range[1]):
+        raise ValueError("Revision object scale range must be finite, positive and ordered")
     stage = sim.get_current_stage()
     parent_expr, name = prim_path.rsplit("/", 1)
     parents = ([parent_expr] if re.fullmatch(r"[A-Za-z0-9/_]+", parent_expr)

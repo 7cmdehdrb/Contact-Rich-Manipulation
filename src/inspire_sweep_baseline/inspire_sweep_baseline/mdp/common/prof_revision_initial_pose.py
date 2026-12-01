@@ -182,7 +182,7 @@ def inside_red_polygon(points, start, goal):
     return torch.where(area > 1e-10, inside, degenerate) & (points.abs() < points.new_tensor([.195, .495])).all(-1)
 
 
-def hand_start_candidates(base_x, outside, generator, params, count=8):
+def hand_start_candidates(base_x, outside, generator, params, count=8, *, target=None, goal=None):
     """Fixed shelf/front windows, with two off-center exterior lateral bands."""
     draw = torch.rand((len(base_x), count, 3), device=base_x.device, generator=generator)
     inner_x, outer_x = params['initial_x_bounds'], params['outside_x_bounds']
@@ -198,7 +198,40 @@ def hand_start_candidates(base_x, outside, generator, params, count=8):
     inside_y = y[0]+.001+draw[..., 1]*(y[1]-y[0]-.002)
     magnitude = params['outside_y_min_m']+draw[..., 1]*(min(-y[0], y[1])-.001-params['outside_y_min_m'])
     outside_y = torch.where(draw[..., 2] < .5, -magnitude, magnitude)
+    if params.get('outside_reference', False):
+        # Same target-relative side and offset as sample_initial_eef (v0_3_4).
+        lateral = params['lateral_offset']
+        side = torch.where(goal[:, 1] <= target[:, 1], 1., -1.)
+        outside_y = target[:, 1, None]+side[:, None]*(lateral[0]+draw[..., 1]*(lateral[1]-lateral[0]))
+    if params.get('opposite_push_side', False):
+        # Draw interior proposals from the opposite half-window as well.
+        # Actual hand/target extents are checked after FK, not inferred here.
+        lower = torch.where(goal[:, 1] <= target[:, 1], target[:, 1].clamp_min(y[0]+.001),
+                            target.new_full((len(target),), y[0]+.001))
+        upper = torch.where(goal[:, 1] <= target[:, 1], target.new_full((len(target),), y[1]-.001),
+                            target[:, 1].clamp_max(y[1]-.001))
+        inside_y = lower[:, None]+draw[..., 1]*(upper-lower)[:, None]
     return torch.stack((x, torch.where(outside[:, None], outside_y, inside_y)), -1)
+
+
+def reference_outside_valid(points, target, goal, params):
+    """Recheck cached exterior poses against the current target and sweep side."""
+    front, lateral = params['front_clearance'], params['lateral_offset']
+    side = torch.where(goal[:, 1] <= target[:, 1], 1., -1.)
+    offset = (points[..., 1]-target[:, 1, None])*side[:, None]
+    return ((points[..., 0] >= .2+front[0]) & (points[..., 0] <= .2+front[1])
+            & (offset >= lateral[0]) & (offset <= lateral[1]))
+
+
+def opposite_push_side_clearance(hand_low, hand_high, target_center, target_half, goal):
+    """Signed Y gap: the entire hand must start behind the target's push side.
+
+    Negative/zero goal Y uses +Y starts, matching the reference exterior rule.
+    A positive result is a gap between physical bounds, not just EEF points.
+    """
+    return torch.where(goal[:, 1] <= target_center[:, 1],
+        hand_low[:, 1]-(target_center[:, 1]+target_half[:, 1]),
+        target_center[:, 1]-target_half[:, 1]-hand_high[:, 1])
 
 
 def swept_hand_shelf_clear(low, high, eef, target, goal, shelf_low, shelf_high, margin=.003):
@@ -269,7 +302,8 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
         pids = ids[pending]
         def expand(t):
             return t[pending, None].expand(-1, k, *t.shape[1:]).flatten(0, 1).contiguous()
-        xy = hand_start_candidates(base_local[pending, 0], outside[pending], rng, params, k)
+        xy = hand_start_candidates(base_local[pending, 0], outside[pending], rng, params, k,
+                                   target=target[pending], goal=goal[pending])
         poses = default_local[pending, None].expand(-1, k, -1).clone()
         poses[..., :2] = xy
         poses[..., 2] += (2*torch.rand((len(pending), k), device=target.device, generator=rng)-1)*params['height_jitter']
@@ -295,6 +329,9 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
                  & (hand_low[:, 0] >= -.195))
         exterior = ~expand(outside) | (hand_low[:, 0] >= .205)
         valid &= quality & tilt & self_clear & clear & lane & front & exterior & shelf_transit
+        if params.get('opposite_push_side', False):
+            valid &= opposite_push_side_clearance(hand_low, hand_high, expand(target_center),
+                expand(half), expand(goal+offset[:, :2])) >= .003
         valid = valid.view(-1, k)
         found, first = valid.any(-1), valid.long().argmax(-1)
         rows, selected = pending[found], first[found]
@@ -345,6 +382,9 @@ def select_reusable_hand_start(env, ids, target, goal, default_local, base_pos, 
         candidate_ids = ids[:, None].expand(-1, 2)
         eligible = cache['valid'][candidate_ids, choices] & (cache['age'][candidate_ids, choices] < 8)
         p = cache['pose']
+        if params.get('outside_reference', False):
+            eligible &= (~outside[:, None] | reference_outside_valid(
+                p['pose'][candidate_ids, choices], target, goal, params))
         low = p['collision_low'][candidate_ids, choices].flatten(0, 1)
         high = p['collision_high'][candidate_ids, choices].flatten(0, 1)
         model = env._initial_pose_collision
@@ -362,6 +402,8 @@ def select_reusable_hand_start(env, ids, target, goal, default_local, base_pos, 
         clear &= swept_hand_shelf_clear(hand_low, hand_high,
                     p['pose'][candidate_ids, choices].flatten(0, 1),
                     center[:, :2], goal2, model.shelf_low, model.shelf_high)
+        if params.get('opposite_push_side', False):
+            clear &= opposite_push_side_clearance(hand_low, hand_high, center, half, goal2) >= .003
         eligible &= clear.view(n, 2)
         reuse = eligible.any(-1) & (torch.rand(n, device=device, generator=env._goal_reset_rng) >= .10)
         replacement = torch.where(cache['valid'][candidate_ids, choices],
@@ -456,12 +498,25 @@ def sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat, shelf_
     previous_budget = getattr(layout, 'refinement_budget', None)
     recover = getattr(getattr(env, 'cfg', None), 'reset_recovery_enabled', False)
     cache = getattr(env, '_certified_hand_scene_cache', None) if recover else None
-    recovered = pose_reused = 0
+    recovered = pose_reused = exterior_fallbacks = 0
+    exterior_trial_pending = torch.zeros(n, device=device, dtype=torch.bool)
     try:
         for attempt in range(128):
             if (recover and cache is not None
                     and attempt >= env.cfg.reset_scene_round_budget):
                 take = cache['valid'][ids[pending]]
+                if params.get('opposite_push_side', False):
+                    take &= ~exterior_trial_pending[pending]
+                    rows = ids[pending]
+                    bounds = layout.bounds[rows, 0]
+                    offset = bounds.mean(-2)
+                    offset = torch.stack((offset[:, 1], -offset[:, 0], offset[:, 2]), -1)
+                    center = torch.cat((cache['target'][rows], layout.spawn_z[rows, 0, None]), -1)+offset
+                    half = ((bounds[:, 1]-bounds[:, 0])/2)[:, [1, 0, 2]]
+                    hand_center = cache['reservation']['hand_center'][rows]
+                    hand_half = cache['reservation']['hand_half'][rows]
+                    take &= opposite_push_side_clearance(hand_center-hand_half, hand_center+hand_half,
+                        center, half, cache['goal'][rows]+offset[:, :2]) >= .003
                 found = pending[take]
                 if len(found):
                     actual_ids = ids[found]
@@ -485,6 +540,7 @@ def sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat, shelf_
             pose, reservation = select_pose(env, ids[pending], target3[pending], goal[pending],
                 default_local[pending], base_pos[pending], base_quat[pending], shelf_pos[pending],
                 shelf_quat[pending], default_quat[pending], params, outside[pending])
+            exterior_trial_pending[pending] = False
             candidates += pose['tested']
             pose_reused += pose.get('reused', 0)
             ready = pose['complete'].nonzero().flatten()
@@ -516,6 +572,13 @@ def sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat, shelf_
             pending = pending[~complete]
             if not len(pending):
                 break
+            if params.get('opposite_push_side', False):
+                # Try the SAME target/goal/counts outside before changing any
+                # commands or recovering an older certified scene.
+                fallback = pending[~outside[pending]]
+                outside[fallback] = True
+                exterior_trial_pending[fallback] = True
+                exterior_fallbacks += len(fallback)
             if (attempt+1) % 4 == 0 and attempt < 127:
                 # Conditioning the three-point arrangement on feasibility is
                 # necessary; count/IDs/radii/yaw are never silently reduced.
@@ -564,6 +627,8 @@ def sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat, shelf_
         'Reset/hand_scene_rounds': attempt+1., 'Reset/hand_outside_fraction': outside.float().mean(),
         'Reset/initial_condition_max': condition.max(), 'Reset/ik_attempts': candidates/n,
         'Reset/hand_command_resamples': command_resamples/n}
+    if params.get('opposite_push_side', False):
+        env._initial_pose_metrics['Reset/hand_exterior_fallback_fraction'] = exterior_fallbacks/n
     if recover:
         values = dict(local=local, yaw=yaw, active=active, desired=desired, angles=angles,
             pe=pe, re=re, condition=condition, target=target, goal=goal,

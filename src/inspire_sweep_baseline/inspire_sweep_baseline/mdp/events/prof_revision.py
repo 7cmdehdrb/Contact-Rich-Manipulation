@@ -59,3 +59,14 @@ class ProfRevisionHardV0_3_4IKV1EventsCfg(ProfRevisionHardV0_3_4IKEventsCfg):
         from ..event_functions.prof_revision import initialize_short_geometry
         self.object_geometry.func = initialize_short_geometry
         self.object_spawn.params.update(min_goal_distance=.05, max_goal_distance=.10)
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3EventsCfg(ProfRevisionHardV0_3_4IKV1EventsCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        # v0_3_4's exterior window is relative to the target and push direction.
+        p = self.object_spawn.params['ik_params']
+        p.update(outside_reference=True, opposite_push_side=True,
+                 outside_x_bounds=tuple(.2+v for v in p['front_clearance']),
+                 outside_y_min_m=p['lateral_offset'][0])

@@ -109,3 +109,8 @@ class ProfRevisionHardV0_3_4IKV1RewardsCfg(ProfRevisionV0_3_4RewardsCfg):
 @configclass
 class ProfRevisionHardV0_3_4IKV2RewardsCfg(ProfRevisionHardV0_3_4IKV1RewardsCfg):
     obstacle_displacement = RewTerm(func=obstacle_obb_displacement_increment, weight=-1.)
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3RewardsCfg(ProfRevisionHardV0_3_4IKV2RewardsCfg):
+    obstacle_displacement = RewTerm(func=obstacle_obb_displacement_increment, weight=-.5)
