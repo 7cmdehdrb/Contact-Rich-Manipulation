@@ -405,3 +405,51 @@ class ProfRevisionHardV0_3_4IKV4EnvCfg(ProfRevisionHardV0_3_4IKEnvCfg):
         self.rewards.obstacle_contact.params = {}
         for obj in self.scene.object_collection.rigid_objects.values():
             obj.spawn.scale_range = (.9, 1.5)
+
+
+@configclass
+class _ProfRevisionHardIKFastCfg:
+    """Opt-in accelerators; never inherited by the original environment IDs."""
+
+    fast_initial_collision_fk: bool = True
+    fast_paired_tactile_projection: bool = True
+    fast_contact_sensor_reset: bool = True
+    reset_recovery_enabled: bool = True
+    reset_scene_round_budget: int = 2
+    reset_hand_batch_budget: int = 1
+    prefetch_reset_scenes: bool = True
+
+    def __post_init__(self):
+        # configclass supplies its own hook even to a field-only mixin.
+        # Explicitly continue the concrete parent's full initialization.
+        super().__post_init__()
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKFastEnvCfg(_ProfRevisionHardIKFastCfg, ProfRevisionHardV0_3_4IKEnvCfg):
+    """Accelerated child of ProfRevisionHardV0_3_4IKEnvCfg; keep all parent task terms."""
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV1FastEnvCfg(_ProfRevisionHardIKFastCfg, ProfRevisionHardV0_3_4IKV1EnvCfg):
+    """Accelerated child of ProfRevisionHardV0_3_4IKV1EnvCfg; keep all parent task terms."""
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV2FastEnvCfg(_ProfRevisionHardIKFastCfg, ProfRevisionHardV0_3_4IKV2EnvCfg):
+    """Accelerated child of ProfRevisionHardV0_3_4IKV2EnvCfg; keep all parent task terms."""
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3FastEnvCfg(_ProfRevisionHardIKFastCfg, ProfRevisionHardV0_3_4IKV3EnvCfg):
+    """Accelerated child of ProfRevisionHardV0_3_4IKV3EnvCfg; keep all parent task terms."""
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3_1FastEnvCfg(_ProfRevisionHardIKFastCfg, ProfRevisionHardV0_3_4IKV3_1EnvCfg):
+    """Accelerated child of ProfRevisionHardV0_3_4IKV3_1EnvCfg; keep all parent task terms."""
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV4FastEnvCfg(_ProfRevisionHardIKFastCfg, ProfRevisionHardV0_3_4IKV4EnvCfg):
+    """Accelerated child of ProfRevisionHardV0_3_4IKV4EnvCfg; keep all parent task terms."""

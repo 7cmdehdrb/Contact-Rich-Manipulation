@@ -293,6 +293,8 @@ class WrenchMagnitudeChangePenalty(WrenchRatePenalty):
     """
 
     def reset(self, env_ids=None):
+        if hasattr(self, '_unobserved_wrench'):
+            self._unobserved_wrench.reset(env_ids)
         if env_ids is None:
             env_ids = slice(None)
         self._previous_wrench[env_ids] = 0.0
@@ -320,7 +322,15 @@ class WrenchMagnitudeChangePenalty(WrenchRatePenalty):
         key = (env.common_step_counter, env._sim_step_counter)
         if key != self._cached_key:
             term = env.observation_manager.cfg.policy.wrist_wrench
-            current = term.func(env, **term.params)
+            if term is None:
+                # Sensor ablations remove policy inputs, while physical costs
+                # still use the same compensated EEF sample and reset history.
+                if not hasattr(self, '_unobserved_wrench'):
+                    from ..observation_functions.contact_sweep_clutter import PureWristWrench
+                    self._unobserved_wrench = PureWristWrench(self.cfg, env)
+                current = self._unobserved_wrench(env)
+            else:
+                current = term.func(env, **term.params)
             fresh = env.sensor_data_fresh
             finite = torch.isfinite(current).all(dim=-1)
             force_change = (

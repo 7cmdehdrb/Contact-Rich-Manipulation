@@ -24,6 +24,8 @@ CLUTTER_CLEAR_START_XY = (*CLEAR_PULL_START_XY[:2],
     (-.120, .0), (-.100, -.355), (-.120, .385), (.080, -.410))
 CLUTTER_CLEAR_GOAL_XY = CLEAR_PULL_GOAL_XY[:2]
 CLUTTER_CLEAR_DIRECTIONS = CLEAR_PULL_DIRECTIONS[:2]
+TRAINING_CLEAR_START_XY = ((.065,-.100),(.065,.100),*CLUTTER_CLEAR_START_XY[2:])
+TRAINING_CLEAR_GOAL_XY = ((.065,-.184),(.023,.184))
 
 
 class TwoCylinderLayout(CircleResetLayout):
@@ -116,6 +118,13 @@ class ClutterClearLayout(ClearAndPullLayout):
                 raise ValueError('Clutter obstacle intrudes into reserved sweep/approach space')
         self.reserved_margin_m = torch.stack(margins,1)
         return result
+
+
+class TrainingClutterClearLayout(ClutterClearLayout):
+    """Short calls, with 1cm more front clearance for the trained larger bodies."""
+
+    start_xy = TRAINING_CLEAR_START_XY
+    goal_xy = TRAINING_CLEAR_GOAL_XY
 
 
 class SequenceContactSamples(ContactSamples):
@@ -216,4 +225,18 @@ def configure_clutter_clear(cfg):
     cfg.events.object_geometry.params['layout_class'] = ClutterClearLayout
     for name in list(cfg.scene.object_collection.rigid_objects)[:len(CLUTTER_CLEAR_START_XY)]:
         cfg.scene.object_collection.rigid_objects[name].spawn.kind_override = 'cylinder'
+    return cfg
+
+
+def configure_training_clutter_clear(cfg):
+    """Keep the supplied child physics/observations; override only the fixed demo."""
+    cfg = configure_clutter_clear(cfg)
+    cfg.events.object_geometry.params['layout_class'] = TrainingClutterClearLayout
+    cfg.events.object_spawn.params['ik_params'].update(
+        initial_x_bounds=(.28,.30),front_y_bounds=(.0,.08))
+    for start,goal in zip(TRAINING_CLEAR_START_XY,TRAINING_CLEAR_GOAL_XY):
+        distance = math.dist(start,goal)
+        params = cfg.events.object_spawn.params
+        if not params['min_goal_distance'] <= distance <= params['max_goal_distance']:
+            raise ValueError('Fixed demonstration goal is outside the training distance range')
     return cfg

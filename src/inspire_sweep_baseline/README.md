@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-12-03: **Prof-Final-v0** 독립 계통과 `-woFT-v0` / `-woTactile-v0` / `-woFT-Tactile-v0` 관측 ablation을 추가했다. ik-v3-1의 과업·보상·제어·PPO를 보존하고 Fast 최적화, base yaw 전용 OBB noise와 높이에 연동한 Z noise를 적용한다. [전체 ID·학습·노이즈 계약](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_V0.md) · [검증·임의 판단 메모](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-03_prof_final_v0_implementation.md).
+
+2026-12-03: 두 물체 연속 정리는 `play_three_cylinder_sequence.py --scenario clutter-clear --task <v3/v3-1/v4 전체ID> --match-training`으로 학습 조건의 설정을 사용할 수 있다. 목표8.4/9.39cm·exterior 시작·scale0.9–1.5·v3-1 단계별 지각 노이즈를 적용하며 기존 학습 환경과 기본 시연은 유지한다. [실행·재녹화·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-03_clutter_clear_training_matched_recording.md).
+
+2026-12-02 **Hard-IK 원본 복원·Fast 분리**: 기존 원본/v1/v2/v3/v3-1/v4의 EnvCfg·runtime·등록을 최적화 전으로 복원했다. 최적화는 각 부모를 직접 상속하는 `-Fast` 6환경에서만 활성화한다. 목표·관측·행동·보상·종료·PPO 설정값은 부모와 같고 학습 폴더만 `-fast`로 분리한다. 실제6부모 전체 설정 차이0개 및 부모/Fast 전체 계약 대조 통과. [전체ID·검증·명령](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-02_prof_revision_hard_ik_fast_isolation.md).
+
 2026-12-01: **Hard-v0_3_4-IK-v3-1**은 v3를 직접 상속한다. 타겟 8종 랜덤 선택과 초기 타겟·장애물 OBB 인식 노이즈를 추가하고, 기존 물리 scale 0.9–1.5와 가시 OBB 중심 기반 보상·성공을 유지한다. [상세 계약·검증·실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-01_prof_revision_hard_v0_3_4_ik_v3_1_implementation.md).
 
 ```powershell

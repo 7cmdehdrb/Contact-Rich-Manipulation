@@ -20,7 +20,7 @@ class PairedContactRegions:
     body pair cannot cancel a channel or be collapsed into one centroid.
     """
 
-    def __init__(self, regions, channels, device):
+    def __init__(self, regions, channels, device, batched=False, num_envs=None):
         self.channels = torch.tensor(channels, device=device, dtype=torch.long)
         count = len(regions)
         self.footprint = torch.zeros((count, max(len(r['footprint_halfspaces']) for r in regions), 3), device=device)
@@ -33,6 +33,10 @@ class PairedContactRegions:
         lo = torch.tensor([r['pad_bounds_m']['min'][:2] for r in regions], device=device)
         hi = torch.tensor([r['pad_bounds_m']['max'][:2] for r in regions], device=device)
         self.center, self.radius = (lo + hi) / 2, ((hi - lo) / 2).clamp_min(1e-6)
+        self._batched_projection = None
+        if batched:
+            from ..common.paired_tactile_projection import PairedProjection
+            self._batched_projection = PairedProjection(self, num_envs=num_envs)
 
     def accumulate(self, output, points, forces, normals, env_ids, positions, quaternions):
         # Vendor hulls contain thousands of facets. Bound temporary memory even
@@ -45,6 +49,9 @@ class PairedContactRegions:
     def _accumulate_chunk(self, output, points, forces, normals, env_ids, positions, quaternions):
         if not len(points):
             return
+        if points.is_cuda and self._batched_projection is not None:
+            if self._batched_projection.accumulate(output, points, forces, normals, env_ids, positions, quaternions):
+                return
         channels = self.channels
         q = quaternions[env_ids][:, channels]
         local = quat_apply_inverse(q, points[:, None] - positions[env_ids][:, channels])
@@ -86,7 +93,9 @@ class RightHandTactile(TactileContactBits):
         self._parents = []
         for parent in dict.fromkeys(r['parent_name'] for r in regions):
             channels = [i for i, r in enumerate(regions) if r['parent_name'] == parent]
-            self._parents.append((parent_sensor_name(parent), PairedContactRegions([regions[i] for i in channels], channels, env.device)))
+            self._parents.append((parent_sensor_name(parent), PairedContactRegions(
+                [regions[i] for i in channels], channels, env.device,
+                batched=getattr(env.cfg, 'fast_paired_tactile_projection', False), num_envs=env.num_envs)))
 
     def reset(self, env_ids=None):
         self._env._refactor_tactile_sample = None

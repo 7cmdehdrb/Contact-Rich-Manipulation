@@ -19,6 +19,8 @@ HARD_TASK = 'Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK'
 HARD_CHECKPOINT = 'logs/TEMP/2026-11-30/inspire_sweep_prof_revision_hard_v0_3_4_ik/2026-11-29_16-32-58/model_11250.pt'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--scenario',choices=('two-cylinder','clear-and-pull','clutter-clear'),default='two-cylinder')
+parser.add_argument('--task',help='Checkpoint training task; required with --match-training.')
+parser.add_argument('--match-training',action='store_true',help='Use child training config with short goals and reference exterior starts.')
 parser.add_argument('--checkpoint',type=Path)
 parser.add_argument('--output-dir',type=Path)
 parser.add_argument('--record',action='store_true',help='Save three synchronized videos of the continuous scene.')
@@ -35,6 +37,14 @@ clear_pull = args.scenario != 'two-cylinder'
 clutter_clear = args.scenario == 'clutter-clear'
 if clear_pull:
     TASK = HARD_TASK
+if args.task:
+    TASK = args.task
+    if not args.match_training:
+        parser.error('--task requires --match-training; omit both for the legacy demonstration')
+if args.match_training and (not clutter_clear or TASK not in {
+        'inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-'+v
+        for v in ('v3','v3-1','v4')}):
+    parser.error('--match-training requires clutter-clear and an explicit v3, v3-1 or v4 task')
 args.checkpoint = args.checkpoint or Path(HARD_CHECKPOINT if clear_pull else DEFAULT_CHECKPOINT)
 args.stage_seconds = args.stage_seconds if args.stage_seconds is not None else 10.
 args.max_steps = args.max_steps if args.max_steps is not None else 5000 if clear_pull else 2000
@@ -52,6 +62,7 @@ app = AppLauncher(args).app
 env = None
 writers = {}
 report = dict(status='initializing',task=TASK,checkpoint=str(checkpoint),seed=args.seed,
+              match_training=args.match_training,
               scenario=args.scenario,hand_start_reference_task=TASK if clear_pull else RESET_REFERENCE_TASK,
               stage_seconds=args.stage_seconds,record=args.record,
               goal_dwell_radius_m=.03,goal_dwell_seconds=2. if clear_pull else 3.,
@@ -83,6 +94,10 @@ def run():
             configure_clutter_clear as configure_sequence,
             CLUTTER_CLEAR_START_XY as START_XY, CLUTTER_CLEAR_GOAL_XY as GOAL_XY)
         SEQUENCE_COUNT = len(GOAL_XY)
+    if args.match_training:
+        from inspire_sweep_baseline.mdp.common.prof_revision_sequence import (
+            configure_training_clutter_clear as configure_sequence,
+            TRAINING_CLEAR_START_XY as START_XY, TRAINING_CLEAR_GOAL_XY as GOAL_XY)
     object_count = len(START_XY)
     from inspire_sweep_baseline.agent.curriculum_runner import CurriculumOnPolicyRunner
     cfg = parse_env_cfg(TASK,device=args.device or 'cuda:0',num_envs=1)
@@ -120,7 +135,12 @@ def run():
     agent = load_cfg_from_registry(TASK,'rsl_rl_cfg_entry_point')
     agent = handle_deprecated_rsl_rl_cfg(agent,importlib.metadata.version('rsl-rl-lib'))
     configured_changes = differences(original_cfg,cfg.to_dict())
-    raw = (ProfRevisionClutterClearEnv if clutter_clear else ProfRevisionClearAndPullEnv if clear_pull else ProfRevisionSequenceEnv)(cfg)
+    if args.match_training:
+        from inspire_sweep_baseline.runtime.prof_revision import ProfRevisionTrainingClutterClearEnv
+        runtime = ProfRevisionTrainingClutterClearEnv
+    else:
+        runtime = ProfRevisionClutterClearEnv if clutter_clear else ProfRevisionClearAndPullEnv if clear_pull else ProfRevisionSequenceEnv
+    raw = runtime(cfg)
     env = RslRlVecEnvWrapper(raw,clip_actions=agent.clip_actions)
     runner = CurriculumOnPolicyRunner(env,agent.to_dict(),log_dir=None,device=raw.device)
     runner.load(str(checkpoint))
@@ -140,6 +160,11 @@ def run():
                   initial_joints=raw.scene['robot'].data.joint_pos[0].tolist(),
                   initial_eef_position_w=raw.scene['ee_frame'].data.target_pos_w[0,0].tolist(),
                   physical_resets_before_play=baseline_resets,dt=raw.step_dt)
+    if args.match_training:
+        report.update(object_scale_ranges=[asset.spawn.scale_range for asset in cfg.scene.object_collection.rigid_objects.values()],
+                      perception_enabled=bool(cfg.observations.policy.target_obs_state.params.get('perceived',False)),
+                      initial_clean_target_obb_w=raw._obb_target_pos_w[0].tolist(),
+                      initial_policy_target_obb_w=getattr(raw,'_perceived_target_pos_w',raw._obb_target_pos_w)[0].tolist())
     if clutter_clear:
         report.update(reserved_hand_margin_m=raw._fast_layout.hand_margin_m,
                       reserved_margin_min_m=float(raw._fast_layout.reserved_margin_m.min()))
@@ -215,6 +240,7 @@ def run():
                   stage_results=raw.sequence_records,transitions=raw.sequence_transitions,
                   physical_resets_during_play=raw.sequence_physical_resets-baseline_resets,
                   final_objects_w=raw.scene['object_collection'].data.object_link_state_w[0,:object_count].tolist(),
+                  perception_snapshots=getattr(raw,'sequence_perception_snapshots',[]),
                   all_stages_success=len(raw.sequence_records)==SEQUENCE_COUNT and all(x['success'] for x in raw.sequence_records))
     print(('CLUTTER_CLEAR_SEQUENCE_RESULT ' if clutter_clear else 'CLEAR_AND_PULL_SEQUENCE_RESULT ' if clear_pull else 'TWO_CYLINDER_SEQUENCE_RESULT ')+json.dumps({key:report[key] for key in ('status','policy_steps','all_stages_success','physical_resets_during_play')}),flush=True)
 

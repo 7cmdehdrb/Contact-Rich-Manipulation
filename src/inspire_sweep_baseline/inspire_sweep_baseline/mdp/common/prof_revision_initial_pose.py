@@ -467,6 +467,17 @@ def select_reusable_hand_start(env, ids, target, goal, default_local, base_pos, 
 @torch.no_grad()
 def sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat, shelf_pos,
                             shelf_quat, default_quat, params, command_params):
+    if getattr(getattr(env, 'cfg', None), 'prefetch_reset_scenes', False):
+        from .prof_revision_scene_queue import take_prefetched_scene
+        return take_prefetched_scene(env, ids, _sample_hand_aware_scene,
+            default_local, base_pos, base_quat, shelf_pos, shelf_quat, default_quat, params, command_params)
+    return _sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat,
+        shelf_pos, shelf_quat, default_quat, params, command_params)
+
+
+@torch.no_grad()
+def _sample_hand_aware_scene(env, ids, default_local, base_pos, base_quat, shelf_pos,
+                            shelf_quat, default_quat, params, command_params):
     """Joint hand/clutter search; preserve population and obstacle yaw.
 
     Four hand proposals share each command. Only still-infeasible rows redraw
@@ -719,8 +730,14 @@ class RobotCollisionModel:
         shelf = tensor(collision_bounds(stage, env.scene.env_prim_paths[0]+'/Shelf',
                                         env.scene.env_prim_paths[0]+'/Shelf'))
         self.shelf_low, self.shelf_high = shelf[:, 0], shelf[:, 1]
+        self._batch_fk = None
+        if getattr(env.cfg, 'fast_initial_collision_fk', False):
+            from .prof_revision_collision_fk import CollisionFK
+            self._batch_fk = CollisionFK(self.frames, device)
 
     def link_poses(self, joints, base_pos, base_quat):
+        if joints.is_cuda and getattr(self, '_batch_fk', None) is not None:
+            return self._batch_fk.forward(joints, base_pos, base_quat)
         pos, rot = [base_pos], [base_quat]
         for parent, p0, q0, p1, q1, axis, column in self.frames:
             p = pos[parent] + quat_apply(rot[parent], p0.expand_as(pos[parent]))
@@ -736,6 +753,8 @@ class RobotCollisionModel:
         return torch.stack(pos, 1), torch.stack(rot, 1)
 
     def boxes(self, joints, base_pos, base_quat):
+        if joints.is_cuda and getattr(self, '_batch_fk', None) is not None:
+            return self._batch_fk.boxes(joints, base_pos, base_quat, self.links, self.center, self.half)
         p, q = self.link_poses(joints, base_pos, base_quat)
         q = q[:, self.links]
         center = p[:, self.links] + quat_apply(q, self.center.expand(len(joints), -1, -1))

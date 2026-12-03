@@ -471,3 +471,55 @@ class ProfRevisionClutterClearEnv(ProfRevisionClearAndPullEnv):
         self.sequence_directions = CLUTTER_CLEAR_DIRECTIONS
         self.sequence_object_count = len(CLUTTER_CLEAR_START_XY)
         super().__init__(cfg, render_mode=render_mode, **kwargs)
+
+
+class ProfRevisionTrainingClutterClearEnv(ProfRevisionClutterClearEnv, ProfRevisionHardV0_3_4IKV1Env):
+    """Child inference scene with native load sensors and fresh stage perception."""
+
+    def __init__(self, cfg, render_mode=None, **kwargs):
+        self.sequence_perception_snapshots = []
+        super().__init__(cfg, render_mode=render_mode, **kwargs)
+        from ..mdp.common.prof_revision_sequence import TRAINING_CLEAR_GOAL_XY
+        # Construction does not reset the scene; the wrapper resets it afterwards.
+        self.sequence_goal_xy = TRAINING_CLEAR_GOAL_XY
+
+    def _refresh_sequence_target(self):
+        super()._refresh_sequence_target()
+        ids = torch.tensor([0],device=self.device)
+        self._obstacle_protection.reset(ids)
+        if self.cfg.observations.policy.target_obs_state.params.get('perceived',False):
+            from ..mdp.observation_functions.prof_revision import cache_perceived_obbs
+            params = self.cfg.events.object_spawn.params
+            cache_perceived_obbs(self,ids,**{key:params[key] for key in (
+                'position_std_m','size_std_fraction','angle_std_deg')})
+            self.sequence_perception_snapshots.append(dict(
+                stage=self.sequence_stage+1,clean_target=self._obb_target_pos_w[0].tolist(),
+                policy_target=self._perceived_target_pos_w[0].tolist()))
+
+
+class _ProfRevisionHardIKFastRuntime:
+    """Fast-only lifecycle; original reset/step and child costs remain inherited."""
+
+    def load_managers(self):
+        super().load_managers()
+        if self.cfg.fast_contact_sensor_reset and str(self.device).startswith('cuda'):
+            from ..mdp.common.prof_revision_sensor_reset import ContactResetBatch
+            self._contact_reset_batch = ContactResetBatch(self)
+
+    def set_learning_iteration(self, iteration):
+        super().set_learning_iteration(iteration)
+        from ..mdp.common.prof_revision_scene_queue import prime_scene_queue
+        prime_scene_queue(self)
+
+    def reset(self, seed=None, env_ids=None, options=None):
+        if seed is not None and hasattr(self, '_reset_scene_queue'):
+            self._reset_scene_queue.valid.zero_()
+        return super().reset(seed=seed, env_ids=env_ids, options=options)
+
+
+class ProfRevisionHardV0_3_4IKFastEnv(_ProfRevisionHardIKFastRuntime, ProfRevisionHardV0_3_4IKEnv):
+    """Original Hard-IK with isolated opt-in accelerators."""
+
+
+class ProfRevisionHardV0_3_4IKV1FastEnv(_ProfRevisionHardIKFastRuntime, ProfRevisionHardV0_3_4IKV1Env):
+    """Original v1 runtime, shared by accelerated v1/v2/v3/v3-1/v4 configs."""

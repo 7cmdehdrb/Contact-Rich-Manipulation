@@ -40,6 +40,21 @@ def test_layout_rejects_overlap_instead_of_parking_required_objects(modules):
         layout.sample(torch.tensor([0]),None)
 
 
+def test_training_clutter_layout_reserves_corridors_at_maximum_cylinder_scale(modules):
+    sequence,_ = modules
+    bounds = torch.tensor([[-.06,-.06,-.075],[.06,.06,.075]]).expand(1,17,2,3).clone()
+    layout = sequence.TrainingClutterClearLayout(bounds,torch.full((1,17),1.075))
+    local,_,active,_,_ = layout.sample(torch.tensor([0]),None)
+    assert active.sum() == 6
+    assert layout.reserved_margin_m.min() >= 0
+    starts = torch.tensor(sequence.TRAINING_CLEAR_START_XY[:2])
+    goals = torch.tensor(sequence.TRAINING_CLEAR_GOAL_XY)
+    lengths = (goals-starts).norm(dim=-1)
+    assert ((lengths >= .05) & (lengths <= .10)).all()
+    assert goals[0,1] < starts[0,1] and goals[1,1] > starts[1,1]
+    torch.testing.assert_close(local[0,:2,:2],starts)
+
+
 def test_goal_dwell_requires_uninterrupted_strict_xy_proximity(modules):
     sequence,_ = modules
     goal = torch.zeros(3,3)

@@ -1879,3 +1879,85 @@ gym.register(
         'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV3_1PPORunnerCfg',
     },
 )
+
+
+gym.register(
+    id='Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-Fast',
+    entry_point='inspire_sweep_baseline.runtime.prof_revision:ProfRevisionHardV0_3_4IKFastEnv',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_revision_envs:ProfRevisionHardV0_3_4IKFastEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKFastPPORunnerCfg',
+    },
+)
+
+
+gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v1-Fast',
+    entry_point='inspire_sweep_baseline.runtime.prof_revision:ProfRevisionHardV0_3_4IKV1FastEnv',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_revision_envs:ProfRevisionHardV0_3_4IKV1FastEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV1FastPPORunnerCfg',
+    },
+)
+
+
+gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v2-Fast',
+    entry_point='inspire_sweep_baseline.runtime.prof_revision:ProfRevisionHardV0_3_4IKV1FastEnv',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_revision_envs:ProfRevisionHardV0_3_4IKV2FastEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV2FastPPORunnerCfg',
+    },
+)
+
+
+gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v3-Fast',
+    entry_point='inspire_sweep_baseline.runtime.prof_revision:ProfRevisionHardV0_3_4IKV1FastEnv',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_revision_envs:ProfRevisionHardV0_3_4IKV3FastEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV3FastPPORunnerCfg',
+    },
+)
+
+
+gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v3-1-Fast',
+    entry_point='inspire_sweep_baseline.runtime.prof_revision:ProfRevisionHardV0_3_4IKV1FastEnv',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_revision_envs:ProfRevisionHardV0_3_4IKV3_1FastEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV3_1FastPPORunnerCfg',
+    },
+)
+
+
+gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Revision-Hard-v0_3_4-IK-v4-Fast',
+    entry_point='inspire_sweep_baseline.runtime.prof_revision:ProfRevisionHardV0_3_4IKV1FastEnv',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_revision_envs:ProfRevisionHardV0_3_4IKV4FastEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_revision_ppo_cfg:ProfRevisionHardV0_3_4IKV4FastPPORunnerCfg',
+    },
+)
+# Prof-Final is a standalone environment lineage; sensor ablations inherit it.
+for _suffix, _config, _runner in (
+    ('-v0', 'ProfFinalEnvCfg', 'ProfFinalPPORunnerCfg'),
+    ('-woFT-v0', 'ProfFinalWoFTEnvCfg', 'ProfFinalWoFTPPORunnerCfg'),
+    ('-woTactile-v0', 'ProfFinalWoTactileEnvCfg', 'ProfFinalWoTactilePPORunnerCfg'),
+    ('-woFT-Tactile-v0', 'ProfFinalWoFTTactileEnvCfg', 'ProfFinalWoFTTactilePPORunnerCfg'),
+):
+    gym.register(
+        id=f'inspire_sweep_baseline/Inspire-Sweep-Prof-Final{_suffix}',
+        entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalEnv',
+        disable_env_checker=True,
+        kwargs={
+            'env_cfg_entry_point': f'inspire_sweep_baseline.envs.prof_final_envs:{_config}',
+            'rsl_rl_cfg_entry_point': f'inspire_sweep_baseline.agent.prof_final_ppo_cfg:{_runner}',
+        },
+    )

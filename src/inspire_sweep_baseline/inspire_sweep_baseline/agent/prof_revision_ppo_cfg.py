@@ -126,3 +126,33 @@ class ProfRevisionV0_3_3IKPPORunnerCfg(ProfRevisionV0_3_3PPORunnerCfg):
 @configclass
 class ProfRevisionV0_3_3IKV1PPORunnerCfg(ProfRevisionV0_3_3PPORunnerCfg):
     experiment_name = 'inspire_sweep_prof_revision_v0_3_3_ik_v1'
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKFastPPORunnerCfg(ProfRevisionHardV0_3_4IKPPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_4_ik-fast'
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV1FastPPORunnerCfg(ProfRevisionHardV0_3_4IKV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_4_ik-v1-fast'
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV2FastPPORunnerCfg(ProfRevisionHardV0_3_4IKV2PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_4_ik-v2-fast'
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3FastPPORunnerCfg(ProfRevisionHardV0_3_4IKV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_4_ik-v3-fast'
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV3_1FastPPORunnerCfg(ProfRevisionHardV0_3_4IKV3_1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_4_ik-v3-1-fast'
+
+
+@configclass
+class ProfRevisionHardV0_3_4IKV4FastPPORunnerCfg(ProfRevisionHardV0_3_4IKV4PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_revision_hard_v0_3_4_ik-v4-fast'
