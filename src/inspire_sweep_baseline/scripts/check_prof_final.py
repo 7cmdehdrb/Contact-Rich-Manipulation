@@ -24,6 +24,8 @@ parser.add_argument("--steps", type=int, default=4)
 parser.add_argument("--output-dir", type=Path, default=Path("outputs/prof_final_validation"))
 parser.add_argument("--config-only", action="store_true")
 parser.add_argument("--all-variants", action="store_true")
+parser.add_argument("--goal-spawn-v1", action="store_true",
+                    help="Validate GoalSpawn-v1 and its observation-only sensor ablations")
 parser.add_argument("--variant", choices=("main", "woFT", "woTactile", "woFT-Tactile"), default="main")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
@@ -52,6 +54,14 @@ if args.all_variants:
             combined["status"] = "failed"
             combined["error"] = result.get("error", f"Child exited {child.returncode}")
             break
+    if args.goal_spawn_v1 and combined['status'] == 'passed':
+        import torch
+        baseline = torch.load(args.output_dir.resolve()/'main'/'initial_physics.pt', weights_only=True)
+        for variant in ('woFT', 'woTactile', 'woFT-Tactile'):
+            actual = torch.load(args.output_dir.resolve()/variant/'initial_physics.pt', weights_only=True)
+            for name, value in baseline.items():
+                torch.testing.assert_close(actual[name], value, atol=1.e-6, rtol=0.)
+        combined['same_seed_initial_physics_matches_all_variants'] = True
     combined["children"] = child_reports
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "result.json").write_text(json.dumps(combined, indent=2, default=str), encoding="utf-8")
@@ -76,6 +86,9 @@ PREFIX = "inspire_sweep_baseline/Inspire-Sweep-Prof-Final"
 VARIANTS = [("-v0", 108, ()), ("-woFT-v0", 102, ("wrist_wrench",)),
             ("-woTactile-v0", 91, ("tactile",)),
             ("-woFT-Tactile-v0", 85, ("tactile", "wrist_wrench"))]
+if args.goal_spawn_v1:
+    PREFIX += '-GoalSpawn'
+    VARIANTS = [(suffix.replace('-v0', '-v1'), dim, removed) for suffix, dim, removed in VARIANTS]
 FAST = {"fast_initial_collision_fk", "fast_paired_tactile_projection",
         "fast_contact_sensor_reset", "prefetch_reset_scenes"}
 output = args.output_dir.resolve()
@@ -174,6 +187,48 @@ def compare_contracts():
 def resolve_class(reference):
     module, name = reference.split(":")
     return getattr(importlib.import_module(module), name)
+
+
+def compare_goal_spawn_contracts():
+    """Every sensor variant may change only removed terms and model input dims."""
+    main = config(PREFIX+'-v1')
+    main_values = normalized(main.to_dict())
+    parent_task = 'inspire_sweep_baseline/Inspire-Sweep-Prof-Final-v0'
+    parent_before = normalized(config(parent_task).to_dict())
+    original_before = normalized(config(PREFIX+'-v0').to_dict())
+    assert type(main).__bases__ == (type(config(parent_task)),)
+    runtime_ref = gym.spec(PREFIX+'-v1').entry_point
+    runner_cfg = config(PREFIX+'-v1', 'rsl_rl_cfg_entry_point')
+    main_runner = normalized(runner_cfg.to_dict())
+    assert main.max_obstacles == 5 and main.obstacle_observation_slots == 16
+    assert main_runner['obs_groups'] == {'actor': ['policy', 'obstacles'], 'critic': ['policy', 'obstacles']}
+    report['configuration']['policy_order'] = list(main_values['observations']['policy'])
+    for suffix, dim, removed in VARIANTS:
+        task = PREFIX+suffix
+        variant = config(task)
+        values = normalized(variant.to_dict())
+        expected = normalized(main.to_dict())
+        for term in removed:
+            expected['observations']['policy'][term] = None
+        assert differences(expected, values) == [], (task, differences(expected, values))
+        runner = config(task, 'rsl_rl_cfg_entry_point')
+        runner_values = normalized(runner.to_dict())
+        delta = differences(main_runner, runner_values)
+        expected_paths = {'/experiment_name', '/actor/raw_observation_dim', '/critic/raw_observation_dim'} if removed else set()
+        assert {change['path'] for change in delta} == expected_paths, (task, delta)
+        if removed:
+            assert type(variant).__bases__ == (type(main),)
+            assert type(runner).__bases__ == (type(runner_cfg),)
+        assert gym.spec(task).entry_point == runtime_ref
+        assert runner_values['actor']['raw_observation_dim'] == runner_values['critic']['raw_observation_dim'] == dim
+        report['configuration'][task] = dict(policy_dim=dim, removed_policy_terms=removed,
+            environment_changes=differences(main_values, values), ppo_changes=delta,
+            runtime=runtime_ref, sensors_rewards_spawn_controls_preserved=True,
+            actor_and_critic_use_same_reduced_inputs=True)
+    assert normalized(config(PREFIX+'-v1').to_dict()) == main_values
+    assert normalized(config(parent_task).to_dict()) == parent_before
+    assert normalized(config(PREFIX+'-v0').to_dict()) == original_before
+    report['configuration']['original_config_preserved'] = True
 
 
 def check_models():
@@ -281,9 +336,31 @@ def check_gpu(task, dim):
         assert observations["policy"].shape == (args.num_envs, dim)
         assert observations["obstacles"].shape == (args.num_envs, 176)
         assert all(torch.isfinite(value).all() for value in observations.values())
+        if args.goal_spawn_v1:
+            torch.save(dict(objects=raw.scene['object_collection'].data.object_link_state_w.cpu(),
+                joints=raw.scene['robot'].data.joint_pos.cpu(),
+                goal=raw.command_manager.get_command('target_goal_pos').cpu(),
+                active=raw._active_object_mask.cpu(), outside=raw._hand_spawn_outside.cpu()),
+                output/'initial_physics.pt')
+            from importlib.metadata import version
+            from isaaclab_rl.rsl_rl import handle_deprecated_rsl_rl_cfg
+            runner = handle_deprecated_rsl_rl_cfg(config(task, 'rsl_rl_cfg_entry_point'), version('rsl-rl-lib')).to_dict()
+            actual_observations = TensorDict(observations, batch_size=[args.num_envs])
+            for kind, output_dim in (('actor', 12), ('critic', 1)):
+                model_cfg = dict(runner[kind])
+                model_cls = resolve_class(model_cfg.pop('class_name'))
+                model = model_cls(actual_observations, runner['obs_groups'], kind, output_dim, **model_cfg).to(raw.device)
+                with torch.inference_mode():
+                    prediction = model(actual_observations)
+                    assert prediction.shape == (args.num_envs, output_dim)
+                    assert torch.isfinite(prediction).all()
+                    assert model.get_latent(actual_observations).shape == (args.num_envs, dim+16)
+                result[kind+'_actual_policy_dim'] = model.obs_dim
+                result[kind+'_actual_encoded_input_dim'] = dim+16
         result["supported_boxes"] = check_supported_boxes(raw)
         assert hasattr(raw, "_contact_reset_batch")
         result["contact_sensor_count"] = len(raw.scene.sensors)
+        result['sensor_names'] = sorted(raw.scene.sensors)
         result["contact_reset_buffer_count"] = len(raw._contact_reset_batch.fields())
         current = frozen_boxes(raw)
         action = torch.zeros((args.num_envs, raw.action_manager.total_action_dim), device=raw.device)
@@ -316,11 +393,15 @@ def check_gpu(task, dim):
         report["gpu"][task] = result
     finally:
         if env is not None:
+            env.unwrapped.command_manager.set_debug_vis(False)
             env.close()
 
 
 try:
-    compare_contracts()
+    if args.goal_spawn_v1:
+        compare_goal_spawn_contracts()
+    else:
+        compare_contracts()
     check_models()
     if not args.config_only:
         assert args.num_envs > 1, "Use at least two environments for partial reset verification"

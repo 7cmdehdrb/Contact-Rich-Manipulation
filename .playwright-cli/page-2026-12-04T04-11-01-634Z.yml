@@ -1,0 +1,67 @@
+- iframe [ref=e2]:
+  - generic [ref=f1e2]:
+    - heading "목표 방향에 따른 스폰 규칙" [level=3] [ref=f1e3]
+    - generic "목표 방향 예시" [ref=f1e4]:
+      - button "Pull · 6시" [pressed] [ref=f1e5] [cursor=pointer]
+      - button "Push · 12시" [ref=f1e6] [cursor=pointer]
+      - button "Right · 3시" [ref=f1e7] [cursor=pointer]
+      - button "Left · 9시" [ref=f1e8] [cursor=pointer]
+    - generic [ref=f1e9]:
+      - generic [ref=f1e10]:
+        - generic [ref=f1e11]:
+          - generic [ref=f1e12]: 목표 방향 · 12시 기준 시계방향
+          - status [ref=f1e13]: 180°
+        - slider "목표 방향 · 12시 기준 시계방향" [ref=f1e14]: "180"
+      - generic [ref=f1e15]:
+        - generic [ref=f1e16]:
+          - generic [ref=f1e17]: G 목표 좌우
+          - status [ref=f1e18]: 52.2%
+        - slider "G 목표 좌우" [ref=f1e19]: "52.2"
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]:
+          - generic [ref=f1e22]: G 목표 앞뒤 · 앞=100%
+          - status [ref=f1e23]: 68.6%
+        - slider "G 목표 앞뒤 · 앞=100%" [ref=f1e24]: "68.6"
+      - generic [ref=f1e25]:
+        - generic [ref=f1e26]:
+          - generic [ref=f1e27]: H 좌우 위치
+          - status [ref=f1e28]: 30%
+        - slider "H 좌우 위치" [ref=f1e29]: "30"
+      - generic [ref=f1e30]:
+        - generic [ref=f1e31]:
+          - generic [ref=f1e32]: H 앞뒤 위치 · 앞=100%
+          - status [ref=f1e33]: 70%
+        - slider "H 앞뒤 위치 · 앞=100%" [ref=f1e34]: "70"
+      - generic [ref=f1e35]:
+        - generic [ref=f1e36]:
+          - generic [ref=f1e37]: 주변 장애물 개수
+          - status [ref=f1e38]: 6개
+        - slider "주변 장애물 개수" [ref=f1e39]: "6"
+        - generic [ref=f1e40]:
+          - button "장애물 다시 배치" [ref=f1e41] [cursor=pointer]
+          - generic [ref=f1e42]: 6/6개 배치 · 금지 영역·서로 겹침 제외
+    - generic [ref=f1e43]: "Pull · 핸드 후보: 내부 전체 · H 영역 내 · IK 미계산"
+    - 'img "Pull: 핸드 후보 선반 내부 전체. 장애물 금지는 S-G와 H-S를 6시 방향으로 확장한 합집합. H는 후보 영역 안." [ref=f1e44]':
+      - generic [ref=f1e45]: 12시 · 선반 안쪽
+      - generic [ref=f1e53]: "1"
+      - generic [ref=f1e56]: "2"
+      - generic [ref=f1e59]: "3"
+      - generic [ref=f1e62]: "4"
+      - generic [ref=f1e65]: "5"
+      - generic [ref=f1e68]: "6"
+      - generic [ref=f1e73]: S
+      - generic [ref=f1e76]: G
+      - generic [ref=f1e80]: H
+      - generic [ref=f1e84]: 6시 · 로봇 베이스 방향
+      - generic [ref=f1e85]: 선반 정면 경계까지 평행 확장
+    - generic [ref=f1e86]:
+      - generic [ref=f1e87]: 핸드 기준점 후보 영역
+      - generic [ref=f1e89]: 장애물 금지 · 두 투영 영역의 합집합
+      - generic [ref=f1e91]: 목표 방향에 수직인 경계
+      - generic [ref=f1e93]: 랜덤 장애물
+    - generic [ref=f1e95]:
+      - generic [ref=f1e96]: ○ S 타겟 시작
+      - generic [ref=f1e97]: ◇ G 목표 · 이동 가능
+      - generic [ref=f1e98]: □ H 핸드 기준점 · 이동 가능
+      - generic [ref=f1e99]: 실선 S→G · 파선 H→S
+    - generic [ref=f1e100]: G·H는 드래그 또는 슬라이더로 이동 · 장애물은 도식용 원형 크기·간격 적용 · 실제 손/물체 형상·IK 미반영

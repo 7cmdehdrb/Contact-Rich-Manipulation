@@ -1,0 +1,41 @@
+- generic [ref=f2e2]:
+  - heading "紐⑺몴 諛⑺뼢�� �곕Ⅸ �ㅽ룿 洹쒖튃" [level=3] [ref=f2e3]
+  - generic "紐⑺몴 諛⑺뼢 �덉떆" [ref=f2e4]:
+    - button "Pull 쨌 6��" [pressed] [ref=f2e5]
+    - button "Push 쨌 12��" [ref=f2e6]
+    - button "Right 쨌 3��" [ref=f2e7]
+    - button "Left 쨌 9��" [ref=f2e8]
+  - generic [ref=f2e9]:
+    - generic [ref=f2e10]:
+      - generic [ref=f2e11]:
+        - generic [ref=f2e12]: 紐⑺몴 諛⑺뼢 쨌 12�� 湲곗� �쒓퀎諛⑺뼢
+        - status [ref=f2e13]: 180째
+      - slider "紐⑺몴 諛⑺뼢 쨌 12�� 湲곗� �쒓퀎諛⑺뼢" [ref=f2e14]: "180"
+    - generic [ref=f2e15]:
+      - generic [ref=f2e16]:
+        - generic [ref=f2e17]: H 醫뚯슦 �꾩튂
+        - status [ref=f2e18]: 30%
+      - slider "H 醫뚯슦 �꾩튂" [ref=f2e19]: "30"
+    - generic [ref=f2e20]:
+      - generic [ref=f2e21]:
+        - generic [ref=f2e22]: H �욌뮘 �꾩튂 쨌 ��=100%
+        - status [ref=f2e23]: 70%
+      - slider "H �욌뮘 �꾩튂 쨌 ��=100%" [ref=f2e24]: "70"
+  - generic [ref=f2e25]: "Pull 쨌 �몃뱶 �꾨낫: �대� �꾩껜 쨌 H �곸뿭 �� 쨌 IK 誘멸퀎��"
+  - 'img "Pull: �몃뱶 �꾨낫 �좊컲 �대� �꾩껜. �μ븷臾� 湲덉��� S-G�� H-S瑜� 6�� 諛⑺뼢�쇰줈 �뺤옣�� �⑹쭛��. H�� �꾨낫 �곸뿭 ��." [ref=f2e26]':
+    - generic [ref=f2e27]: 12�� 쨌 �좊컲 �덉そ
+    - generic [ref=f2e37]: S
+    - generic [ref=f2e40]: G
+    - generic [ref=f2e43]: H
+    - generic [ref=f2e47]: 6�� 쨌 濡쒕큸 踰좎씠�� 諛⑺뼢
+    - generic [ref=f2e48]: �좊컲 �뺣㈃ 寃쎄퀎源뚯� �됲뻾 �뺤옣
+  - generic [ref=f2e49]:
+    - generic [ref=f2e50]: �몃뱶 湲곗��� �꾨낫 �곸뿭
+    - generic [ref=f2e52]: �μ븷臾� 湲덉� 쨌 �� �ъ쁺 �곸뿭�� �⑹쭛��
+    - generic [ref=f2e54]: 紐⑺몴 諛⑺뼢�� �섏쭅�� 寃쎄퀎
+  - generic [ref=f2e55]:
+    - generic [ref=f2e56]: �� S ��寃� �쒖옉
+    - generic [ref=f2e57]: �� G 紐⑺몴
+    - generic [ref=f2e58]: �� H �몃뱶 湲곗���
+    - generic [ref=f2e59]: �ㅼ꽑 S�묰 쨌 �뚯꽑 H�뭆
+  - generic [ref=f2e60]: 媛쒕뀗�� 쨌 留덉쭊 媛� 誘명솗�� 쨌 臾쇱껜/�먯쓽 �ㅼ젣 ��룹땐�뙿텶K 誘몃컲��

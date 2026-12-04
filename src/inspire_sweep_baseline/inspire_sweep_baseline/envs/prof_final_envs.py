@@ -12,7 +12,7 @@ from ..mdp.action_functions.wrench_refactor import SweepOnlyClippedOSCAction
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg, ProfRevisionOSCActionCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
 from ..mdp.common.prof_revision_state import validate_precision_parameters
-from ..mdp.events.prof_final import ProfFinalEventsCfg
+from ..mdp.events.prof_final import ProfFinalEventsCfg, ProfFinalGoalSpawnEventsCfg
 from ..mdp.observation_functions.stabilize_sweep import legacy_clipped_previous_action
 from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
@@ -206,5 +206,85 @@ class ProfFinalWoTactileEnvCfg(ProfFinalEnvCfg):
 @configclass
 class ProfFinalWoFTTactileEnvCfg(ProfFinalEnvCfg):
     """Prof Final with both sensor groups omitted from observations."""
+
+    observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnEnvCfg(ProfFinalEnvCfg):
+    """Goal-dependent shelf hand domain and best-effort sixteen-body clutter."""
+
+    events: ProfFinalGoalSpawnEventsCfg = ProfFinalGoalSpawnEventsCfg()
+    max_obstacles: int = 16
+    target_spawn_extra_inset_m: float = 0.
+    reset_recovery_enabled: bool = False
+    prefetch_reset_scenes: bool = False
+    goal_spawn_shelf_half_extents_m: tuple = (.20, .455)
+    goal_spawn_object_edge_clearance_m: float = .02
+    goal_spawn_hand_bottom_clearance_m: tuple = (.01, .02)
+    goal_spawn_exterior_hand_front_clearance_m: tuple = (.005, .025)
+
+    def _layout_capacity(self):
+        return 16
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.object_spawn.params.update(min_goal_distance=.07, max_goal_distance=.20)
+        p = self.events.object_spawn.params['ik_params']
+        p.update(initial_x_bounds=(-.18, .18), front_y_bounds=(-.48, .48),
+                 outside_fraction=.2, outside_reference=True, opposite_push_side=False,
+                 outside_x_bounds=(.30, .40),
+                 hand_drive_bounds=((0., 0.),)*6)
+
+
+@configclass
+class ProfFinalGoalSpawnV1EnvCfg(ProfFinalEnvCfg):
+    """Direct Final child: goal-conditioned spawning with zero to five obstacles.
+
+    The 17-body pool and 16 observation slots are retained. The five-obstacle
+    cap limits requested physical population; bounded packing may place fewer.
+    Keep GoalSpawn-v0's configuration and population distribution unchanged.
+    """
+
+    events: ProfFinalGoalSpawnEventsCfg = ProfFinalGoalSpawnEventsCfg()
+    max_obstacles: int = 5
+    target_spawn_extra_inset_m: float = 0.
+    reset_recovery_enabled: bool = False
+    prefetch_reset_scenes: bool = False
+    goal_spawn_shelf_half_extents_m: tuple = (.20, .455)
+    goal_spawn_object_edge_clearance_m: float = .02
+    goal_spawn_hand_bottom_clearance_m: tuple = (.01, .02)
+    goal_spawn_exterior_hand_front_clearance_m: tuple = (.005, .025)
+
+    def _layout_capacity(self):
+        return 5
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.object_spawn.params.update(min_goal_distance=.07, max_goal_distance=.20)
+        p = self.events.object_spawn.params['ik_params']
+        p.update(initial_x_bounds=(-.18, .18), front_y_bounds=(-.48, .48),
+                 outside_fraction=.2, outside_reference=True, opposite_push_side=False,
+                 outside_x_bounds=(.30, .40),
+                 hand_drive_bounds=((0., 0.),)*6)
+
+
+@configclass
+class ProfFinalGoalSpawnV1WoFTEnvCfg(ProfFinalGoalSpawnV1EnvCfg):
+    """GoalSpawn-v1 with only the six F/T observation inputs removed."""
+
+    observations: ProfFinalWoFTObservationsCfg = ProfFinalWoFTObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV1WoTactileEnvCfg(ProfFinalGoalSpawnV1EnvCfg):
+    """GoalSpawn-v1 with only the seventeen tactile observation inputs removed."""
+
+    observations: ProfFinalWoTactileObservationsCfg = ProfFinalWoTactileObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV1WoFTTactileEnvCfg(ProfFinalGoalSpawnV1EnvCfg):
+    """GoalSpawn-v1 with both sensor observation terms removed."""
 
     observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()

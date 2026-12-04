@@ -235,7 +235,8 @@ def fast_reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.
                      visibility_threshold=.35, visibility_flip_probability=.01,
                      observation_swap_probability=.1, reuse_unchanged_states=False,
                      inactive_positions: torch.Tensor | None = None,
-                     populate_legacy_observation: bool = True):
+                     populate_legacy_observation: bool = True,
+                     scene_sampler=None):
     """Compute fresh circles/IK before committing final selected rows once.
 
     Optional inactive_positions is [len(env_ids),17,3] in the shelf frame,
@@ -269,7 +270,8 @@ def fast_reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.
     default_local[:, 2] += ik_params['height_offset']
     if ik_params.get('coupled_hand_spawn', False):
         from ..common.prof_revision_initial_pose import sample_hand_aware_scene
-        local, yaw, active, delta, requested, desired_local, angles, pe, re = sample_hand_aware_scene(
+        sampler = sample_hand_aware_scene if scene_sampler is None else scene_sampler
+        local, yaw, active, delta, requested, desired_local, angles, pe, re = sampler(
             env, ids, default_local, base_pos, base_quat, shelf_pos, shelf_quat, default_quat,
             ik_params, dict(spawn_radius=spawn_radius, edge_clearance=edge_clearance,
                 excluded_x_half_angle=excluded_x_half_angle, min_goal_distance=min_goal_distance,

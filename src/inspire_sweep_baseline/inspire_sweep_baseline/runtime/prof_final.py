@@ -261,3 +261,60 @@ class ProfFinalEnv(ManagerBasedRLEnv):
         self.action_manager._action[env_ids, 6:] = drive
         self.action_manager._prev_action[env_ids, 6:] = drive
         self._obstacle_protection.reset(env_ids)
+
+
+class ProfFinalGoalSpawnEnv(ProfFinalEnv):
+    """Inherited Final lifecycle; the derived event config owns spawn changes."""
+
+    def reset(self, seed=None, env_ids=None, options=None):
+        if seed is not None:
+            self._initial_pose_rng = torch.Generator(device=self.device).manual_seed(seed + 4319)
+            if hasattr(self, '_goal_spawn_hand_bank'):
+                del self._goal_spawn_hand_bank
+            if hasattr(self, '_goal_spawn_outside_hand_bank'):
+                del self._goal_spawn_outside_hand_bank
+            if hasattr(self, '_prof_final_obb_perception_rng'):
+                self._prof_final_obb_perception_rng.manual_seed(seed + 31031)
+        result = super().reset(seed=seed, env_ids=env_ids, options=options)
+        if torch.device(self.device).type == 'cuda' and not getattr(self, '_goal_spawn_cache_trimmed', False):
+            # The initial broad IK search leaves unused allocator blocks. Drop
+            # them once before PPO buffers are allocated on memory-limited GPUs.
+            # Live tensors, scene state and RNG streams are unaffected.
+            before = torch.cuda.memory_reserved(self.device)
+            allocated = torch.cuda.memory_allocated(self.device)
+            torch.cuda.empty_cache()
+            after = torch.cuda.memory_reserved(self.device)
+            self._goal_spawn_cache_trimmed = True
+            self._goal_spawn_startup_cache_bytes = (before, allocated, after)
+            print(f'[GoalSpawn] startup CUDA reserved/allocated/after trim MiB: '
+                  f'{before/2**20:.1f}/{allocated/2**20:.1f}/{after/2**20:.1f}', flush=True)
+        return result
+
+
+class ProfFinalGoalSpawnV1Env(ProfFinalEnv):
+    """Direct Final child; preserve its lifecycle and use the goal-spawn events.
+
+    Seed/cache handling matches GoalSpawn-v0, whose implementation stays
+    intact. Population is controlled by the V1 configuration, not runtime.
+    """
+
+    def reset(self, seed=None, env_ids=None, options=None):
+        if seed is not None:
+            self._initial_pose_rng = torch.Generator(device=self.device).manual_seed(seed + 4319)
+            if hasattr(self, '_goal_spawn_hand_bank'):
+                del self._goal_spawn_hand_bank
+            if hasattr(self, '_goal_spawn_outside_hand_bank'):
+                del self._goal_spawn_outside_hand_bank
+            if hasattr(self, '_prof_final_obb_perception_rng'):
+                self._prof_final_obb_perception_rng.manual_seed(seed + 31031)
+        result = super().reset(seed=seed, env_ids=env_ids, options=options)
+        if torch.device(self.device).type == 'cuda' and not getattr(self, '_goal_spawn_cache_trimmed', False):
+            before = torch.cuda.memory_reserved(self.device)
+            allocated = torch.cuda.memory_allocated(self.device)
+            torch.cuda.empty_cache()
+            after = torch.cuda.memory_reserved(self.device)
+            self._goal_spawn_cache_trimmed = True
+            self._goal_spawn_startup_cache_bytes = (before, allocated, after)
+            print(f'[GoalSpawn-v1] startup CUDA reserved/allocated/after trim MiB: '
+                  f'{before/2**20:.1f}/{allocated/2**20:.1f}/{after/2**20:.1f}', flush=True)
+        return result

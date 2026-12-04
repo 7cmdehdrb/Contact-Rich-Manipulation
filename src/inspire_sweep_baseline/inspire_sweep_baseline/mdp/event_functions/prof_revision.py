@@ -30,13 +30,13 @@ def initialize_short_geometry(env, env_ids):
     env._fast_layout.failure_directory = getattr(env.cfg, 'log_dir', None)
 
 
-def _snapshot(env, ids, local, yaw, active, shelf_state, *, hard=False):
+def _snapshot(env, ids, local, yaw, active, shelf_state, *, hard=False, observer=None):
     bounds = env._revision_bounds_t[ids]
     rotations = torch.zeros((*yaw.shape, 4), device=env.device)
     rotations[..., 0], rotations[..., 3] = (yaw/2).cos(), (yaw/2).sin()
     centers = local+quat_apply(rotations, bounds.mean(-2))
     boxes = torch.cat((centers, bounds[..., 1, :]-bounds[..., 0, :], yaw[..., None]), -1)
-    observer = observe_hard_batch if hard else observe_batch
+    observer = (observe_hard_batch if hard else observe_batch) if observer is None else observer
     target, obstacles, valid, source_slots, status = observer(
         boxes, active, env.cfg.obb_minimum_width, env.cfg.obb_minimum_ratio)
     target_missing, overflow = status == 1, status == 2

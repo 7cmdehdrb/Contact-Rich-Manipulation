@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-12-04: **GoalSpawn-v1 센서 관측 ablation3종**: `-GoalSpawn-woFT-v1`, `-GoalSpawn-woTactile-v1`, `-GoalSpawn-woFT-Tactile-v1`을 추가했다. v1 EnvCfg/PPO 직접 상속·runtime 공유이며 Actor/Critic 직접 관측만102/91/85D로 줄인다. OBB176D·물리 센서·보상·스폰·제어는 보존한다. [Task·차원·실행·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V0.md#v1-센서-관측-ablation).
+
+2026-12-04: **Prof-Final-GoalSpawn-v1**은 기존 Final의 EnvCfg/runtime/PPO를 직접 상속하는 학습용 환경이다. 목표7~20cm·외부20%·목표 방향별 스폰 규칙을 적용하고 요청 장애물을0~5개로 제한한다. 실제1024reset은 평균2.449개·요청 전부 배치92.480%였고 기하/관측·CPU36검사를 통과했다. 기존 Final·GoalSpawn-v0는 보존했다. [v1 실행·계약·사진](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V0.md#학습용-v1--실제-배치-수를-고려한-장애물05개).
+
+2026-12-04: **Prof-Final-GoalSpawn-v0**는 Prof-Final-v0를 보존하는 직접 상속 환경이다. 목표 방향별 손 스폰·평행 투영 금지·최대16개 부분 배치를 적용한다. 최신 기준은 손끝−X·손바닥왼쪽−Y, 손 최하단 바닥 위1~2cm, 물체 전체 기둥 안쪽2cm 여유, 목표7~20cm와 외부 시작 확률20%다. 외부 X는 실제 손 전체가 정면 밖에 놓이도록 형상으로 계산한다. [계약·학습](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V0.md) · [사진·검증·iteration 실측](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-04_prof_final_goal_spawn_v0.md).
+
 2026-12-03: **Prof-Final-v0** 독립 계통과 `-woFT-v0` / `-woTactile-v0` / `-woFT-Tactile-v0` 관측 ablation을 추가했다. ik-v3-1의 과업·보상·제어·PPO를 보존하고 Fast 최적화, base yaw 전용 OBB noise와 높이에 연동한 Z noise를 적용한다. [전체 ID·학습·노이즈 계약](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_V0.md) · [검증·임의 판단 메모](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-03_prof_final_v0_implementation.md).
 
 2026-12-03: 두 물체 연속 정리는 `play_three_cylinder_sequence.py --scenario clutter-clear --task <v3/v3-1/v4 전체ID> --match-training`으로 학습 조건의 설정을 사용할 수 있다. 목표8.4/9.39cm·exterior 시작·scale0.9–1.5·v3-1 단계별 지각 노이즈를 적용하며 기존 학습 환경과 기본 시연은 유지한다. [실행·재녹화·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-03_clutter_clear_training_matched_recording.md).
