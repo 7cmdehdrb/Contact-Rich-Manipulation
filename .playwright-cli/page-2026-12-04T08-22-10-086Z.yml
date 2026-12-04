@@ -1,0 +1,77 @@
+- iframe [ref=f2e2]:
+  - generic [ref=f3e2]:
+    - heading "목표 방향에 따른 스폰 규칙" [level=3] [ref=f3e3]
+    - generic "목표 방향 예시" [ref=f3e4]:
+      - button "Pull · 6시" [pressed] [ref=f3e5] [cursor=pointer]
+      - button "Push · 12시" [ref=f3e6] [cursor=pointer]
+      - button "Right · 3시" [ref=f3e7] [cursor=pointer]
+      - button "Left · 9시" [ref=f3e8] [cursor=pointer]
+    - generic [ref=f3e9]:
+      - generic [ref=f3e10]:
+        - generic [ref=f3e11]:
+          - generic [ref=f3e12]: 목표 방향 · 12시 기준 시계방향
+          - status [ref=f3e13]: 180°
+        - slider "목표 방향 · 12시 기준 시계방향" [ref=f3e14]: "180"
+      - generic [ref=f3e15]:
+        - generic [ref=f3e16]:
+          - generic [ref=f3e17]: S 타겟 시작 좌우
+          - status [ref=f3e18]: 52.2%
+        - slider "S 타겟 시작 좌우" [ref=f3e19]: "52.2"
+      - generic [ref=f3e20]:
+        - generic [ref=f3e21]:
+          - generic [ref=f3e22]: S 타겟 시작 앞뒤 · 앞=100%
+          - status [ref=f3e23]: 38.4%
+        - slider "S 타겟 시작 앞뒤 · 앞=100%" [ref=f3e24]: "38.4"
+      - generic [ref=f3e25]:
+        - generic [ref=f3e26]:
+          - generic [ref=f3e27]: G 목표 좌우
+          - status [ref=f3e28]: 52.2%
+        - slider "G 목표 좌우" [ref=f3e29]: "52.2"
+      - generic [ref=f3e30]:
+        - generic [ref=f3e31]:
+          - generic [ref=f3e32]: G 목표 앞뒤 · 앞=100%
+          - status [ref=f3e33]: 68.6%
+        - slider "G 목표 앞뒤 · 앞=100%" [ref=f3e34]: "68.6"
+      - generic [ref=f3e35]:
+        - generic [ref=f3e36]:
+          - generic [ref=f3e37]: H 좌우 위치
+          - status [ref=f3e38]: 30%
+        - slider "H 좌우 위치" [ref=f3e39]: "30"
+      - generic [ref=f3e40]:
+        - generic [ref=f3e41]:
+          - generic [ref=f3e42]: H 앞뒤 위치 · 앞=100%
+          - status [ref=f3e43]: 70%
+        - slider "H 앞뒤 위치 · 앞=100%" [ref=f3e44]: "70"
+      - generic [ref=f3e45]:
+        - generic [ref=f3e46]:
+          - generic [ref=f3e47]: 주변 장애물 개수
+          - status [ref=f3e48]: 6개
+        - slider "주변 장애물 개수" [ref=f3e49]: "6"
+        - generic [ref=f3e50]:
+          - button "장애물 다시 배치" [ref=f3e51] [cursor=pointer]
+          - generic [ref=f3e52]: 6/6개 배치 · 금지 영역·서로 겹침 제외
+    - generic [ref=f3e53]: "Pull · 핸드 후보: 내부 전체 · H 영역 내 · IK 미계산"
+    - 'img "Pull: 핸드 후보 선반 내부 전체. 장애물 금지는 S-G와 H-S를 6시 방향으로 확장한 합집합. H는 후보 영역 안." [ref=f3e54]':
+      - generic [ref=f3e55]: 12시 · 선반 안쪽
+      - generic [ref=f3e63]: "1"
+      - generic [ref=f3e66]: "2"
+      - generic [ref=f3e69]: "3"
+      - generic [ref=f3e72]: "4"
+      - generic [ref=f3e75]: "5"
+      - generic [ref=f3e78]: "6"
+      - generic [ref=f3e83]: S
+      - generic [ref=f3e87]: G
+      - generic [ref=f3e91]: H
+      - generic [ref=f3e95]: 6시 · 로봇 베이스 방향
+      - generic [ref=f3e96]: 선반 정면 경계까지 평행 확장
+    - generic [ref=f3e97]:
+      - generic [ref=f3e98]: 핸드 기준점 후보 영역
+      - generic [ref=f3e100]: 장애물 금지 · 두 투영 영역의 합집합
+      - generic [ref=f3e102]: 목표 방향에 수직인 경계
+      - generic [ref=f3e104]: 랜덤 장애물
+    - generic [ref=f3e106]:
+      - generic [ref=f3e107]: ○ S 타겟 시작 · 이동 가능
+      - generic [ref=f3e108]: ◇ G 목표 · 이동 가능
+      - generic [ref=f3e109]: □ H 핸드 기준점 · 이동 가능
+      - generic [ref=f3e110]: 실선 S→G · 파선 H→S
+    - generic [ref=f3e111]: S·G·H는 드래그 또는 슬라이더로 이동 · 장애물은 도식용 원형 크기·간격 적용 · 실제 손/물체 형상·IK 미반영

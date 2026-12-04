@@ -120,6 +120,33 @@ def extrusion(a, b, front=.2):
 
 
 def compare_contracts(gym, load_cfg):
+    if TASK.endswith('-v2'):
+        parent_task = 'inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v1'
+        parent = load_cfg(parent_task, 'env_cfg_entry_point')
+        child = load_cfg(TASK, 'env_cfg_entry_point')
+        before, after = normalized(parent.to_dict()), normalized(child.to_dict())
+        changes = differences(before, after)
+        assert {c['path'] for c in changes} == {
+            '/events/object_geometry/func', '/goal_spawn_hand_segment_width_m',
+            '/goal_spawn_target_segment_width_m'}, changes
+        assert type(child).__bases__ == (type(parent),)
+        parent_runtime = gym.spec(parent_task).entry_point
+        runtime = gym.spec(TASK).entry_point
+        def resolve(ref):
+            module, name = ref.split(':')
+            return getattr(importlib.import_module(module), name)
+        assert resolve(runtime).__bases__ == (resolve(parent_runtime),)
+        parent_runner = load_cfg(parent_task, 'rsl_rl_cfg_entry_point')
+        runner = load_cfg(TASK, 'rsl_rl_cfg_entry_point')
+        runner_changes = differences(normalized(parent_runner.to_dict()), normalized(runner.to_dict()))
+        assert {c['path'] for c in runner_changes} == {'/experiment_name'}, runner_changes
+        assert type(runner).__bases__ == (type(parent_runner),)
+        assert child.max_obstacles == child._layout_capacity() == 5
+        assert child.obstacle_observation_slots == 16
+        assert normalized(load_cfg(parent_task, 'env_cfg_entry_point').to_dict()) == before
+        return dict(environment_changes=changes, runner_changes=runner_changes,
+                    parent_config_preserved=True, direct_env_cfg_inheritance=True,
+                    direct_runtime_inheritance=True, parent_runtime=parent_runtime, runtime=runtime)
     parent, child = load_cfg(PARENT, "env_cfg_entry_point"), load_cfg(TASK, "env_cfg_entry_point")
     before, after = normalized(parent.to_dict()), normalized(child.to_dict())
     changes = differences(before, after)
@@ -317,6 +344,28 @@ def scene_rows(raw, torch, quat_apply, quat_apply_inverse):
         # pretending an IK target and the measured EEF are bitwise identical.
         assert kind == "Pull" or signed <= .003, row
         assert not collisions and not overlaps, row
+        if hasattr(raw.cfg, 'goal_spawn_hand_segment_width_m'):
+            def swept_projection(a, b, width):
+                dx, dy = b[0]-a[0], b[1]-a[1]
+                length = math.hypot(dx, dy)
+                ox, oy = -dy/length*width/2, dx/length*width/2
+                polygon = [(a[0]-ox, a[1]-oy), (b[0]-ox, b[1]-oy),
+                           (b[0]+ox, b[1]+oy), (a[0]+ox, a[1]+oy)]
+                clipped = []
+                for p, q in zip(polygon, polygon[1:]+polygon[:1]):
+                    if p[0] <= .2:
+                        clipped.append(p)
+                    if (p[0] < .2 < q[0]) or (q[0] < .2 < p[0]):
+                        t = (.2-p[0])/(q[0]-p[0])
+                        clipped.append((.2, p[1]+t*(q[1]-p[1])))
+                return hull(clipped+[(.2, p[1]) for p in clipped])
+            regions = [swept_projection(h, s, raw.cfg.goal_spawn_hand_segment_width_m),
+                       swept_projection(s, g, raw.cfg.goal_spawn_target_segment_width_m)]
+            violations = [j for j in active[1:] if any(region and intersects(
+                footprints[j], region, tolerance=-raw.cfg.placement_clearance+3e-5) for region in regions)]
+            row['segment_sweep_forbidden_xy'] = regions
+            row['segment_sweep_violations'] = violations
+            assert not violations, row
         if row['hand_outside']:
             params = raw.cfg.events.object_spawn.params['ik_params']
             x_bounds, lateral = params['outside_x_bounds'], params['lateral_offset']
@@ -620,7 +669,8 @@ def main():
     from isaaclab.app import AppLauncher
     from cli_args import apply_renderer_compatibility
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", choices=(TASK, "inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v1"),
+    parser.add_argument("--task", choices=(TASK, "inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v1",
+                                         "inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v2"),
                         default=TASK, help="Goal-spawn version to validate; v1 caps physical obstacles at five")
     parser.add_argument("--num_envs", "--num-envs", type=int, default=64)
     parser.add_argument("--steps", type=int, default=16)

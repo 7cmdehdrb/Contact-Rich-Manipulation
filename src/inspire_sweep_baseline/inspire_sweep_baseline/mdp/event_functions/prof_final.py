@@ -4,6 +4,21 @@ import torch
 from ..observation_functions.prof_final import cache_perceived_obbs
 
 
+def initialize_segment_spawn_geometry(env, env_ids):
+    """V2 geometry only; use the parent's physical reset/perception unchanged."""
+    from functools import partial
+    from .wrench_refactor_relative_ik_test import initialize_fast_geometry
+    from ..common.prof_final_spawn_layout import SegmentSweptSpawnLayout
+    initialize_fast_geometry(env, env_ids, layout_class=partial(
+        SegmentSweptSpawnLayout, workspace_inset=env.cfg.target_workspace_inset_m,
+        spawn_extra_inset=env.cfg.target_spawn_extra_inset_m,
+        shelf_half_extents=env.cfg.goal_spawn_shelf_half_extents_m,
+        boundary_clearance=env.cfg.goal_spawn_object_edge_clearance_m,
+        hand_segment_width_m=env.cfg.goal_spawn_hand_segment_width_m,
+        target_segment_width_m=env.cfg.goal_spawn_target_segment_width_m))
+    env._fast_layout.failure_directory = getattr(env.cfg, 'log_dir', None)
+
+
 def reset_scene(env, env_ids, ik_params, spawn_radius=.02, edge_clearance=.02,
                 excluded_x_half_angle=0., min_goal_distance=.06, max_goal_distance=.12,
                 observation_noise=.01, visibility_threshold=.35,

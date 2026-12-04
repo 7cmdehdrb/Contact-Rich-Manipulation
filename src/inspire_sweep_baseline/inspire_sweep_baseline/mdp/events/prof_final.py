@@ -21,3 +21,11 @@ class ProfFinalGoalSpawnEventsCfg(ProfFinalEventsCfg):
         from ..event_functions.prof_final import initialize_goal_spawn_geometry, reset_goal_spawn_scene
         self.object_geometry.func = initialize_goal_spawn_geometry
         self.object_spawn.func = reset_goal_spawn_scene
+
+
+@configclass
+class ProfFinalGoalSpawnV2EventsCfg(ProfFinalGoalSpawnEventsCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        from ..event_functions.prof_final import initialize_segment_spawn_geometry
+        self.object_geometry.func = initialize_segment_spawn_geometry

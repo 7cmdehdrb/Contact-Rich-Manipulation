@@ -123,6 +123,10 @@ class GoalConditionedSpawnLayout(ProfRevisionShortLayout):
             from .prof_final_spawn_layout_gpu import pack_goal_spawn
             candidate = torch.rand((n, 16, self.candidates, 3), device=device,
                                    dtype=bounds.dtype, generator=generator)
+            candidate_filter = getattr(self, '_candidate_filter', None)
+            if candidate_filter is not None:
+                candidate, draws = candidate_filter(ids, target, goal, requested, selected,
+                                                    draws, candidate, sorted_slots=False)
             local, yaw, active, actual = pack_goal_spawn(bounds, self.spawn_z, ids,
                 target, goal, requested, selected, draws, candidate, self.hand_reservation, self.clearance,
                 shelf_half_extents=self.shelf_half_extents, boundary_clearance=self.boundary_clearance)
@@ -145,6 +149,10 @@ class GoalConditionedSpawnLayout(ProfRevisionShortLayout):
         candidate = torch.rand((n, 16, self.candidates, 3), device=device,
                                dtype=bounds.dtype, generator=generator)
         candidate[:, :, 0] = draws.gather(1, order[..., None].expand(-1, -1, 4))[..., :3]
+        candidate_filter = getattr(self, '_candidate_filter', None)
+        if candidate_filter is not None:
+            candidate, _ = candidate_filter(ids, target, goal, requested, selected,
+                                             draws, candidate, sorted_slots=True)
         candidate_xy = candidate[..., :2] * bounds.new_tensor([.4, 1.]) - bounds.new_tensor([.2, .5])
         candidate_yaw = candidate[..., 2] * (2 * math.pi) - math.pi
         candidate_half = half[:, :, None].expand(-1, -1, self.candidates, -1)
@@ -220,3 +228,98 @@ class GoalConditionedSpawnLayout(ProfRevisionShortLayout):
             for index in range(reservation['robot_low'].shape[1]):
                 yield (reservation['robot_low'][:, index], reservation['robot_high'][:, index],
                        reservation['robot_enabled'][:, index])
+
+
+def swept_segment_projection_clearance(centers, half, yaw, a, b, width, front=.20):
+    """Full-OBB SAT against a width segment's sweep, clipped then extended +X.
+
+    The segment is perpendicular to a->b and translates without rotating.
+    Clipping the swept rectangle before extending it also handles exterior H.
+    Candidate OBBs keep their real footprints; no point-centre approximation.
+    """
+    direction = b-a
+    length = direction.norm(dim=-1, keepdim=True)
+    direction = torch.where(length>1e-12, direction/length.clamp_min(1e-12),
+                            direction.new_tensor([1., 0.]))
+    normal = torch.stack((-direction[:, 1], direction[:, 0]), -1)
+    offset = normal*(width/2)
+    vertices = torch.stack((a-offset, b-offset, b+offset, a+offset), 1)
+    following = vertices.roll(-1, 1)
+    inside = vertices[..., 0] <= front
+    crossing = inside != inside.roll(-1, 1)
+    dx = following[..., 0]-vertices[..., 0]
+    ratio = (front-vertices[..., 0])/torch.where(dx.abs()>1e-12, dx, 1.)
+    intersections = vertices+ratio[..., None]*(following-vertices)
+    intersections[..., 0] = front
+    clipped = torch.cat((vertices, intersections), 1)
+    enabled = torch.cat((inside, crossing), 1)
+    extended = clipped.clone()
+    extended[..., 0] = front
+    polygon = torch.cat((clipped, extended), 1)
+    enabled = enabled.repeat(1, 2)
+    extra = centers.ndim-2
+    shape = (len(a),)+(1,)*extra
+    basis = axes(yaw)
+    fixed = centers.new_tensor([[1., 0.], [0., 1.]])
+    sweep_axes = torch.stack((direction, normal), 1).reshape(*shape, 2, 2)
+    directions = torch.cat((basis, fixed.expand(*centers.shape[:-1], 2, 2),
+                            sweep_axes.expand(*centers.shape[:-1], 2, 2)), -2)
+    projection = torch.einsum('bvi,b...ai->b...av', polygon, directions)
+    mask = enabled.reshape(*shape, 1, 16)
+    low = torch.where(mask, projection, torch.inf).amin(-1)
+    high = torch.where(mask, projection, -torch.inf).amax(-1)
+    radius = (torch.einsum('b...ai,b...ji->b...aj', directions, basis).abs()
+              * half[..., None, :]).sum(-1)
+    middle = (centers[..., None, :]*directions).sum(-1)
+    gap = torch.maximum(low-middle-radius, middle-radius-high)
+    valid_axis = directions.square().sum(-1)>.5
+    return torch.where(valid_axis, gap, -torch.inf).amax(-1)
+
+
+class SegmentSweptSpawnLayout(GoalConditionedSpawnLayout):
+    """V2 adds swept-segment constraints to the unchanged V1 packing checks."""
+
+    def __init__(self, *args, hand_segment_width_m=.10, target_segment_width_m=.08, **kwargs):
+        super().__init__(*args, **kwargs)
+        widths = (hand_segment_width_m, target_segment_width_m)
+        if any(not math.isfinite(v) or v<=0 for v in widths):
+            raise ValueError('Swept-segment widths must be finite and positive')
+        self.hand_segment_width_m, self.target_segment_width_m = widths
+
+    @torch.no_grad()
+    def _candidate_filter(self, ids, target, goal, requested, selected, draws, candidate, *, sorted_slots):
+        bounds = self.bounds[ids]
+        chosen = bounds[torch.arange(len(ids), device=ids.device)[:, None], selected]
+        if sorted_slots:
+            order = None
+        else:
+            size = chosen[:, :, 1, :2]-chosen[:, :, 0, :2]
+            eligible = torch.arange(16, device=ids.device)[None]<requested[:, None]
+            order = torch.where(eligible, size.prod(-1), -1.).argsort(dim=-1, descending=True, stable=True)
+            chosen = chosen.gather(1, order[..., None, None].expand(-1, -1, 2, 3))
+            candidate = candidate.clone()
+            candidate[:, :, 0] = draws.gather(1, order[..., None].expand(-1, -1, 4))[..., :3]
+        half = (chosen[:, :, 1, :2]-chosen[:, :, 0, :2])/2
+        _, offset = footprint_from_bounds(bounds[:, 0], bounds.new_full((len(ids),), -math.pi/2))
+        start, end = target+offset, goal+offset
+        valid = torch.empty(candidate.shape[:-1], device=ids.device, dtype=torch.bool)
+        # Bound intermediate SAT memory without reducing the candidate budget.
+        for begin in range(0, len(ids), 64):
+            rows = slice(begin, begin+64)
+            value = candidate[rows]
+            xy = value[..., :2]*value.new_tensor([.4, 1.])-value.new_tensor([.2, .5])
+            yaw = value[..., 2]*(2*math.pi)-math.pi
+            footprint = half[rows, :, None].expand_as(xy)
+            clear = swept_segment_projection_clearance(xy, footprint, yaw, start[rows], end[rows],
+                                                       self.target_segment_width_m)>=self.clearance
+            if self.hand_reservation is not None:
+                clear &= swept_segment_projection_clearance(xy, footprint, yaw,
+                    self.hand_reservation['eef'][rows], start[rows],
+                    self.hand_segment_width_m)>=self.clearance
+            valid[rows] = clear
+        filtered = torch.where(valid[..., None], candidate, -100.)
+        if sorted_slots:
+            return filtered, draws
+        filtered_draws = draws.clone()
+        filtered_draws[..., :3].scatter_(1, order[..., None].expand(-1, -1, 3), filtered[:, :, 0])
+        return filtered, filtered_draws

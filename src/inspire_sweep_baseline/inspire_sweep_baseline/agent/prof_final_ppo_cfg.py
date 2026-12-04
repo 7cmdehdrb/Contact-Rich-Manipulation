@@ -96,3 +96,8 @@ class ProfFinalGoalSpawnV1WoFTTactilePPORunnerCfg(ProfFinalGoalSpawnV1PPORunnerC
 
     def __post_init__(self):
         self.actor.raw_observation_dim = self.critic.raw_observation_dim = 85
+
+
+@configclass
+class ProfFinalGoalSpawnV2PPORunnerCfg(ProfFinalGoalSpawnV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_v2'

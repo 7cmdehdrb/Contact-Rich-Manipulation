@@ -318,3 +318,7 @@ class ProfFinalGoalSpawnV1Env(ProfFinalEnv):
             print(f'[GoalSpawn-v1] startup CUDA reserved/allocated/after trim MiB: '
                   f'{before/2**20:.1f}/{allocated/2**20:.1f}/{after/2**20:.1f}', flush=True)
         return result
+
+
+class ProfFinalGoalSpawnV2Env(ProfFinalGoalSpawnV1Env):
+    """Keep the complete V1 runtime; only the configured spawn geometry differs."""

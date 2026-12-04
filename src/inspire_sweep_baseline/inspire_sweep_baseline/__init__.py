@@ -1963,6 +1963,16 @@ for _suffix, _config, _runner in (
     )
 
 gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v2',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV2Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_envs:ProfFinalGoalSpawnV2EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:ProfFinalGoalSpawnV2PPORunnerCfg',
+    },
+)
+
+gym.register(
     id='inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v0',
     entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnEnv',
     disable_env_checker=True,

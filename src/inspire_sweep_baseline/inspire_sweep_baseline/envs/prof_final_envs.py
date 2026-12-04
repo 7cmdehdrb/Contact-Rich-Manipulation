@@ -12,7 +12,7 @@ from ..mdp.action_functions.wrench_refactor import SweepOnlyClippedOSCAction
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg, ProfRevisionOSCActionCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
 from ..mdp.common.prof_revision_state import validate_precision_parameters
-from ..mdp.events.prof_final import ProfFinalEventsCfg, ProfFinalGoalSpawnEventsCfg
+from ..mdp.events.prof_final import ProfFinalEventsCfg, ProfFinalGoalSpawnEventsCfg, ProfFinalGoalSpawnV2EventsCfg
 from ..mdp.observation_functions.stabilize_sweep import legacy_clipped_previous_action
 from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
@@ -288,3 +288,12 @@ class ProfFinalGoalSpawnV1WoFTTactileEnvCfg(ProfFinalGoalSpawnV1EnvCfg):
     """GoalSpawn-v1 with both sensor observation terms removed."""
 
     observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV2EnvCfg(ProfFinalGoalSpawnV1EnvCfg):
+    """V1 with finite-width hand/target swept regions in obstacle placement."""
+
+    events: ProfFinalGoalSpawnV2EventsCfg = ProfFinalGoalSpawnV2EventsCfg()
+    goal_spawn_hand_segment_width_m: float = .10
+    goal_spawn_target_segment_width_m: float = .08
