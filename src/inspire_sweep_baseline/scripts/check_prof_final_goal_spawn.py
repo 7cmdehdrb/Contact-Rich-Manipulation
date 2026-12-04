@@ -128,7 +128,16 @@ def compare_contracts(gym, load_cfg):
         changes = differences(before, after)
         assert {c['path'] for c in changes} == {
             '/events/object_geometry/func', '/goal_spawn_hand_segment_width_m',
-            '/goal_spawn_target_segment_width_m'}, changes
+            '/goal_spawn_target_segment_width_m',
+            '/events/object_spawn/params/max_goal_distance',
+            '/goal_spawn_hand_target_distance_m', '/goal_spawn_hand_within_shelf_strip',
+            '/goal_spawn_exterior_either_side'}, changes
+        assert child.events.object_spawn.params['min_goal_distance'] == .07
+        assert child.events.object_spawn.params['max_goal_distance'] == .15
+        assert parent.events.object_spawn.params['max_goal_distance'] == .20
+        assert tuple(child.goal_spawn_hand_target_distance_m) == (.10, .30)
+        assert child.goal_spawn_hand_within_shelf_strip and child.goal_spawn_exterior_either_side
+        assert not hasattr(parent, 'goal_spawn_hand_target_distance_m')
         assert type(child).__bases__ == (type(parent),)
         parent_runtime = gym.spec(parent_task).entry_point
         runtime = gym.spec(TASK).entry_point
@@ -272,7 +281,7 @@ def scene_rows(raw, torch, quat_apply, quat_apply_inverse):
     assert (palm_angle <= 22.6).all(), ('Palm must face left (-Y)', palm_angle)
     base_local = quat_apply_inverse(shelf.root_quat_w, robot.root_pos_w-shelf.root_pos_w)
     base_rotation = quat_mul(quat_conjugate(shelf.root_quat_w), robot.root_quat_w)
-    hand_low, _ = model.boxes(robot.joint_pos, base_local, base_rotation)
+    hand_low, hand_high = model.boxes(robot.joint_pos, base_local, base_rotation)
     hand_gap = hand_low[:, model.hand_boxes, 2].amin(-1)-raw._goal_spawn_floor_z
     assert ((hand_gap >= .008) & (hand_gap <= .022)).all(), ('Hand floor clearance', hand_gap)
     requested = getattr(raw, "_goal_spawn_requested", raw._active_object_mask[:, 1:].sum(-1))
@@ -285,6 +294,8 @@ def scene_rows(raw, torch, quat_apply, quat_apply_inverse):
             "hand_gap": hand_gap.cpu().tolist(),
             "hand_outside": raw._hand_spawn_outside.cpu().tolist(),
             "hand_min_x": hand_low[:, model.hand_boxes, 0].amin(-1).cpu().tolist(),
+            "hand_min_y": hand_low[:, model.hand_boxes, 1].amin(-1).cpu().tolist(),
+            "hand_max_y": hand_high[:, model.hand_boxes, 1].amax(-1).cpu().tolist(),
             "wrist_w": wrist_w.cpu().tolist(), "middle_w": middle_w.cpu().tolist(),
             "centers_w": corners_w.mean(2).cpu().tolist(),
             "goal_w": (corners_w[:, 0].mean(1)+raw.sweep_dir).cpu().tolist(),
@@ -344,6 +355,16 @@ def scene_rows(raw, torch, quat_apply, quat_apply_inverse):
         # pretending an IK target and the measured EEF are bitwise identical.
         assert kind == "Pull" or signed <= .003, row
         assert not collisions and not overlaps, row
+        if hasattr(raw.cfg, 'goal_spawn_hand_target_distance_m'):
+            hand_distance = math.dist(h[:2], s[:2])
+            minimum, maximum = raw.cfg.goal_spawn_hand_target_distance_m
+            strip = raw.cfg.goal_spawn_shelf_half_extents_m[1]-raw.cfg.goal_spawn_object_edge_clearance_m
+            row['hand_target_xy_distance_m'] = hand_distance
+            row['hand_shelf_strip_y_m'] = [-strip, strip]
+            row['hand_y_bounds_m'] = [data['hand_min_y'][i], data['hand_max_y'][i]]
+            assert minimum-2e-5 <= hand_distance <= maximum+2e-5, row
+            assert data['hand_min_y'][i] >= -strip-2e-5, row
+            assert data['hand_max_y'][i] <= strip+2e-5, row
         if hasattr(raw.cfg, 'goal_spawn_hand_segment_width_m'):
             def swept_projection(a, b, width):
                 dx, dy = b[0]-a[0], b[1]-a[1]
@@ -371,7 +392,9 @@ def scene_rows(raw, torch, quat_apply, quat_apply_inverse):
             x_bounds, lateral = params['outside_x_bounds'], params['lateral_offset']
             side = 1. if g[1] <= s[1] else -1.
             assert x_bounds[0]-1e-5 <= h[0] <= x_bounds[1]+1e-5, row
-            assert lateral[0]-1e-5 <= (h[1]-s[1])*side <= lateral[1]+1e-5, row
+            lateral_gap = (abs(h[1]-s[1]) if getattr(raw.cfg, 'goal_spawn_exterior_either_side', False)
+                           else (h[1]-s[1])*side)
+            assert lateral[0]-1e-5 <= lateral_gap <= lateral[1]+1e-5, row
             assert row['hand_min_x_local_m'] >= .205-2e-5, row
         else:
             assert abs(h[0]) <= .18+1.e-5 and abs(h[1]) <= .48+1.e-5, row

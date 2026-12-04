@@ -214,3 +214,34 @@ def test_pull_keeps_collinear_hand_before_goal_without_initial_collision(pose):
     assert pose._shared_eligible(env, values, target, pull_goal, torch.tensor([0]), .02).tolist() == [[True, True]]
     push_goal = torch.tensor([[-.07, 0.]])
     assert pose._shared_eligible(env, values, target, push_goal, torch.tensor([0]), .02).tolist() == [[True, False]]
+
+
+def test_v2_whole_hand_strip_uses_bounds_not_just_eef_and_ignores_x(pose):
+    low=torch.tensor([[[-9., -.43, 1.]], [[9., -.45, 1.]], [[0., .40, 1.]]])
+    high=low+torch.tensor([.10, .04, .05])
+    assert pose.hand_shelf_strip_mask(low,high,torch.tensor([True]),.435).tolist()==[True,False,False]
+
+
+def test_v2_edge_target_allows_inward_exterior_side_and_distance_bounds(pose):
+    model=pose.RobotCollisionModel.__new__(pose.RobotCollisionModel)
+    model.hand_boxes=torch.tensor([True])
+    position=torch.tensor([[.32,-.50,1.2],[.32,-.22,1.2],[.32,-.10,1.2],
+                           [.09,-.36,1.2],[-.08,-.36,1.2]])
+    values=dict(pose=position,collision_low=position[:,None]-.015,
+                collision_high=position[:,None]+.015)
+    bounds=torch.tensor([[-.02,-.02,-.04],[.02,.02,.04]]).expand(1,17,-1,-1)
+    cfg=SimpleNamespace(goal_spawn_exterior_either_side=True,
+        goal_spawn_hand_target_distance_m=(.10,.30),goal_spawn_hand_within_shelf_strip=True,
+        goal_spawn_shelf_half_extents_m=(.20,.455),goal_spawn_object_edge_clearance_m=.02)
+    env=SimpleNamespace(cfg=cfg,_revision_bounds_t=bounds,_initial_pose_collision=model)
+    target=torch.tensor([[.08,-.36,1.2]])
+    goal=torch.tensor([[.18,-.35]])
+    params=dict(front_clearance=(.1,.2),outside_x_bounds=(.3,.4),lateral_offset=(.10,.18))
+    result=pose._shared_eligible(env,values,target,goal,torch.tensor([0]),.02,outside=True,params=params)
+    assert result.tolist()==[[False,True,False,False,False]]
+    result=pose._shared_eligible(env,values,target,goal,torch.tensor([0]),.02)
+    assert result.tolist()==[[False,False,False,False,True]]
+    # No v2 config: the original fixed opposite-Y exterior rule stays intact.
+    env.cfg=SimpleNamespace()
+    result=pose._shared_eligible(env,values,target,goal,torch.tensor([0]),.02,outside=True,params=params)
+    assert result.tolist()==[[True,False,False,False,False]]

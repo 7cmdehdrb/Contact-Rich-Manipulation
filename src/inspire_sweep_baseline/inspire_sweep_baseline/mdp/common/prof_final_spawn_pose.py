@@ -32,6 +32,12 @@ def hand_domain_mask(points, target, goal, margin=.02, *, outside=False, params=
         if 'outside_x_bounds' in params:
             exterior_params = dict(params, front_clearance=tuple(v-.2 for v in params['outside_x_bounds']))
         exterior = reference_outside_valid(candidates, original_target, original_goal, exterior_params)
+        if params.get('outside_either_lateral_side', False):
+            offset = (candidates[..., 1]-original_target[:, None, 1]).abs()
+            front, lateral = exterior_params['front_clearance'], params['lateral_offset']
+            exterior = ((candidates[..., 0] >= .2+front[0])
+                        & (candidates[..., 0] <= .2+front[1])
+                        & (offset >= lateral[0]) & (offset <= lateral[1]))
         if points.ndim == 2:
             exterior = exterior[:, 0]
         selector = torch.as_tensor(outside, device=points.device)
@@ -266,8 +272,25 @@ def _shared_eligible(env, values, target, goal, ids, margin, *, outside=False, p
     overlap = ((high[None]+.00305 > (center-half)[:, None, None])
                & (low[None]-.00305 < (center+half)[:, None, None])).all(-1).any(-1)
     points = values['pose'][None, :, :2].expand(len(ids), -1, -1)
-    return ~overlap & hand_domain_mask(points, center[:, :2], goal+offset, margin,
-                                      outside=outside, params=params)
+    cfg = getattr(env, 'cfg', None)
+    if getattr(cfg, 'goal_spawn_exterior_either_side', False) and params is not None:
+        params = dict(params, outside_either_lateral_side=True)
+    legal = ~overlap & hand_domain_mask(points, center[:, :2], goal+offset, margin,
+                                       outside=outside, params=params)
+    distance_bounds = getattr(cfg, 'goal_spawn_hand_target_distance_m', None)
+    if distance_bounds is not None:
+        distance = (points-center[:, None, :2]).norm(dim=-1)
+        legal &= (distance >= distance_bounds[0]+1e-4) & (distance <= distance_bounds[1]-1e-4)
+    if getattr(cfg, 'goal_spawn_hand_within_shelf_strip', False):
+        legal &= hand_shelf_strip_mask(low, high, env._initial_pose_collision.hand_boxes,
+            cfg.goal_spawn_shelf_half_extents_m[1]-cfg.goal_spawn_object_edge_clearance_m)[None]
+    return legal
+
+
+def hand_shelf_strip_mask(low, high, hand_boxes, half_width):
+    """Whole FK hand within the safe shelf Y strip; X is unrestricted here."""
+    return ((low[:, hand_boxes, 1].amin(-1) >= -half_width+1e-4)
+            & (high[:, hand_boxes, 1].amax(-1) <= half_width-1e-4))
 
 
 @torch.no_grad()

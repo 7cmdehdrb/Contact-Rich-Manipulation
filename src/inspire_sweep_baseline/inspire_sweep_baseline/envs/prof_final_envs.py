@@ -297,3 +297,10 @@ class ProfFinalGoalSpawnV2EnvCfg(ProfFinalGoalSpawnV1EnvCfg):
     events: ProfFinalGoalSpawnV2EventsCfg = ProfFinalGoalSpawnV2EventsCfg()
     goal_spawn_hand_segment_width_m: float = .10
     goal_spawn_target_segment_width_m: float = .08
+    goal_spawn_hand_target_distance_m: tuple = (.10, .30)
+    goal_spawn_hand_within_shelf_strip: bool = True
+    goal_spawn_exterior_either_side: bool = True
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.object_spawn.params['max_goal_distance'] = .15
