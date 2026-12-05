@@ -1,5 +1,7 @@
 # Inspire Sweep Baseline
 
+2026-12-05: **GoalSpawn-v2 학습 중 리셋 중단 수정**. 실제 손 안전 띠를 bank 유지 전에 검사하고, 일반32회 명령 탐색 소진 시 남은 환경만64명령×최대4회로 복구한다. 거리·외부 비율·목표·장애물 배치 조건과 학습 계약은 유지한다. [원인·회귀·GPU 검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-04_prof_final_goal_spawn_v2.md#후속-2026-12-05--학습-중-외부-핸드-탐색-예산-소진-수정).
+
 2026-12-04: **GoalSpawn-v2**는 v1을 직접 상속하며 손10cm·타겟8cm 선분 이동 면적의 정면 확장 영역을 장애물 스폰 검사에 추가한다. 초기 손/타겟·관측·보상·제어·PPO는 보존한다. [Task·계약·실제 사진·학습](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-04_prof_final_goal_spawn_v2.md).
 
 2026-12-04: **GoalSpawn-v1 센서 관측 ablation3종**: `-GoalSpawn-woFT-v1`, `-GoalSpawn-woTactile-v1`, `-GoalSpawn-woFT-Tactile-v1`을 추가했다. v1 EnvCfg/PPO 직접 상속·runtime 공유이며 Actor/Critic 직접 관측만102/91/85D로 줄인다. OBB176D·물리 센서·보상·스폰·제어는 보존한다. [Task·차원·실행·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V0.md#v1-센서-관측-ablation).

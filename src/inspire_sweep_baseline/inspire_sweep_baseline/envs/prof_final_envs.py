@@ -300,6 +300,8 @@ class ProfFinalGoalSpawnV2EnvCfg(ProfFinalGoalSpawnV1EnvCfg):
     goal_spawn_hand_target_distance_m: tuple = (.10, .30)
     goal_spawn_hand_within_shelf_strip: bool = True
     goal_spawn_exterior_either_side: bool = True
+    goal_spawn_recovery_batches: int = 4
+    goal_spawn_recovery_candidates: int = 64
 
     def __post_init__(self):
         super().__post_init__()

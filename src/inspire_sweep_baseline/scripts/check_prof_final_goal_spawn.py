@@ -131,12 +131,15 @@ def compare_contracts(gym, load_cfg):
             '/goal_spawn_target_segment_width_m',
             '/events/object_spawn/params/max_goal_distance',
             '/goal_spawn_hand_target_distance_m', '/goal_spawn_hand_within_shelf_strip',
-            '/goal_spawn_exterior_either_side'}, changes
+            '/goal_spawn_exterior_either_side', '/goal_spawn_recovery_batches',
+            '/goal_spawn_recovery_candidates'}, changes
         assert child.events.object_spawn.params['min_goal_distance'] == .07
         assert child.events.object_spawn.params['max_goal_distance'] == .15
         assert parent.events.object_spawn.params['max_goal_distance'] == .20
         assert tuple(child.goal_spawn_hand_target_distance_m) == (.10, .30)
         assert child.goal_spawn_hand_within_shelf_strip and child.goal_spawn_exterior_either_side
+        assert child.goal_spawn_recovery_batches == 4 and child.goal_spawn_recovery_candidates == 64
+        assert not hasattr(parent, 'goal_spawn_recovery_batches')
         assert not hasattr(parent, 'goal_spawn_hand_target_distance_m')
         assert type(child).__bases__ == (type(parent),)
         parent_runtime = gym.spec(parent_task).entry_point

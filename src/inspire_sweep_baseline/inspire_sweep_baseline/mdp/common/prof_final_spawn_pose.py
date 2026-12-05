@@ -239,7 +239,11 @@ def _extend_shared_bank(env, ids, default_local, base_pos, base_quat, shelf_pos,
         dummy = low.new_zeros(len(low), 1, 3)
         shelf_clear = env._initial_pose_collision.clear_boxes(low, high, dummy, dummy,
             torch.zeros(len(low), 1, device=low.device, dtype=torch.bool), margin=.00305)
-        good = (flat['complete'] & shelf_clear).nonzero().flatten()
+        certified = flat['complete'] & shelf_clear
+        if getattr(getattr(env, 'cfg', None), 'goal_spawn_hand_within_shelf_strip', False):
+            certified &= hand_shelf_strip_mask(low, high, env._initial_pose_collision.hand_boxes,
+                env.cfg.goal_spawn_shelf_half_extents_m[1]-env.cfg.goal_spawn_object_edge_clearance_m)
+        good = certified.nonzero().flatten()
         bank['generated'] += len(low)
         if len(good):
             accepted = {key: value[good] for key, value in flat.items()}
@@ -355,6 +359,53 @@ def select_goal_hand_start(env, ids, target, goal, default_local, base_pos, base
 
 
 @torch.no_grad()
+def _recover_goal_hand_start(env, ids, default_local, base_pos, base_quat,
+                             shelf_pos, shelf_quat, params, command_params,
+                             outside, candidates, *, refresh=False):
+    """Batch fresh commands, retaining the first fully certified pair per row.
+
+    This is rejection sampling in draw order, with unchanged domains and no
+    scene replay. Chunk original rows to bound the eligibility tensor even if
+    an unusually large reset batch reaches recovery at once.
+    """
+    margin = getattr(env.cfg, 'goal_spawn_hand_margin_m', .02)
+    extra_tested = 0
+    if refresh:
+        for exterior, attribute in ((False, '_goal_spawn_hand_bank'), (True, '_goal_spawn_outside_hand_bank')):
+            rows = (outside == exterior).nonzero().flatten()
+            if len(rows):
+                before = getattr(env, attribute)['generated']
+                inputs = [v[rows] for v in (ids, default_local, base_pos, base_quat, shelf_pos, shelf_quat)]
+                bank = _extend_shared_bank(env, *inputs, params, margin,
+                    minimum=1, candidates=4096, outside=exterior)
+                extra_tested += bank['generated']-before
+    poses, reservations, targets, goals = [], [], [], []
+    tested = extra_tested
+    for begin in range(0, len(ids), 16):
+        end = min(begin+16, len(ids))
+        repeat = lambda v: v[begin:end].repeat_interleave(candidates, dim=0)
+        expanded_ids = repeat(ids)
+        target, goal = env._fast_layout.sample_commands(expanded_ids, env._revision_layout_rng, **command_params)
+        target3 = torch.cat((target, env._fast_layout.spawn_z[expanded_ids, 0, None]), -1)
+        pose, reservation = select_goal_hand_start(env, expanded_ids, target3, goal,
+            *[repeat(v) for v in (default_local, base_pos, base_quat, shelf_pos, shelf_quat)],
+            params, repeat(outside))
+        tested += pose['tested']
+        # argmax selects the first accepted independent draw, not the closest
+        # target/hand. Failed groups remain incomplete and are retried normally.
+        first = pose['complete'].view(end-begin, candidates).long().argmax(-1)
+        index = torch.arange(end-begin, device=ids.device)*candidates+first
+        poses.append({k: v[index] for k, v in pose.items() if torch.is_tensor(v)})
+        reservations.append({k: v[index] for k, v in reservation.items()})
+        targets.append(target[index])
+        goals.append(goal[index])
+    selected = {k: torch.cat([p[k] for p in poses]) for k in poses[0]}
+    reservation = {k: torch.cat([r[k] for r in reservations]) for k in reservations[0]}
+    selected.update(tested=tested, reused=int(selected['complete'].sum()))
+    return selected, reservation, torch.cat(targets), torch.cat(goals)
+
+
+@torch.no_grad()
 def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_pos,
                             shelf_quat, default_quat, params, command_params):
     """Fresh target/goal and at most sixteen best-effort obstacles per reset."""
@@ -377,12 +428,23 @@ def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_
     pending = torch.arange(n, device=ids.device)
     tested = reused = command_resamples = 0
     max_rounds = getattr(env.cfg, 'goal_spawn_scene_rounds', 32)
+    recovery_batches = getattr(env.cfg, 'goal_spawn_recovery_batches', 0)
+    recovery_candidates = getattr(env.cfg, 'goal_spawn_recovery_candidates', 64)
+    recovery_rows = torch.zeros(n, device=ids.device, dtype=torch.bool)
+    recovery_commands = 0
     try:
-        for attempt in range(max_rounds):
-            target3 = torch.cat((target[pending], layout.spawn_z[ids[pending], 0, None]), -1)
-            pose, reservation = select_goal_hand_start(env, ids[pending], target3, goal[pending],
-                default_local[pending], base_pos[pending], base_quat[pending], shelf_pos[pending],
-                shelf_quat[pending], params, outside[pending])
+        for attempt in range(max_rounds+recovery_batches):
+            if attempt < max_rounds:
+                target3 = torch.cat((target[pending], layout.spawn_z[ids[pending], 0, None]), -1)
+                pose, reservation = select_goal_hand_start(env, ids[pending], target3, goal[pending],
+                    default_local[pending], base_pos[pending], base_quat[pending], shelf_pos[pending],
+                    shelf_quat[pending], params, outside[pending])
+            else:
+                pose, reservation, target[pending], goal[pending] = _recover_goal_hand_start(
+                    env, ids[pending], default_local[pending], base_pos[pending], base_quat[pending],
+                    shelf_pos[pending], shelf_quat[pending], params, command_params, outside[pending],
+                    recovery_candidates, refresh=attempt > max_rounds)
+                recovery_commands += len(pending)*recovery_candidates
             tested += pose['tested']
             reused += pose['reused']
             ready = pose['complete'].nonzero().flatten()
@@ -399,6 +461,8 @@ def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_
                 accepted = ready[packed]
                 found = pending[accepted]
                 complete[accepted] = True
+                if attempt >= max_rounds:
+                    recovery_rows[found] = True
                 local[found], yaw[found], active[found] = roots[packed], rotations[packed], mask[packed]
                 for output, key in ((desired, 'pose'), (angles, 'angles'), (pe, 'pe'), (re, 're'), (condition, 'condition')):
                     output[found] = pose[key][accepted]
@@ -417,8 +481,11 @@ def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_
             target[pending], goal[pending] = layout.sample_commands(ids[pending], rng, **command_params)
             command_resamples += len(pending)
         if len(pending):
+            detail = (f', outside_env_ids={ids[pending[outside[pending]]][:20].tolist()}, '
+                      f'rounds={max_rounds+recovery_batches}, recovery_commands={recovery_commands}'
+                      if recovery_batches else '')
             raise RuntimeError('Goal-conditioned hand IK budget exhausted: '
-                f'count={len(pending)}, first_env_ids={ids[pending[:20]].tolist()}')
+                f'count={len(pending)}, first_env_ids={ids[pending[:20]].tolist()}'+detail)
     finally:
         layout.hand_reservation = None
     center, _, offset = _target_boxes(env, ids, torch.cat((target, layout.spawn_z[ids, 0, None]), -1))
@@ -447,6 +514,9 @@ def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_
             ('_goal_spawn_hand_bank', '_goal_spawn_outside_hand_bank') if hasattr(env, key)),
         'Reset/hand_reservoir_build_s': sum(getattr(env, key)['build_s'] for key in
             ('_goal_spawn_hand_bank', '_goal_spawn_outside_hand_bank') if hasattr(env, key))}
+    if recovery_batches:
+        env._initial_pose_metrics.update({'Reset/hand_recovery_rows': int(recovery_rows.sum()),
+            'Reset/hand_recovery_commands': recovery_commands})
     return local, yaw, active, goal-target, requested, desired, angles, pe, re
 
 

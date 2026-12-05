@@ -245,3 +245,104 @@ def test_v2_edge_target_allows_inward_exterior_side_and_distance_bounds(pose):
     env.cfg=SimpleNamespace()
     result=pose._shared_eligible(env,values,target,goal,torch.tensor([0]),.02,outside=True,params=params)
     assert result.tolist()==[[True,False,False,False,False]]
+
+
+@pytest.mark.parametrize('recover,feasible', [(False,True), (True,True), (True,False)])
+def test_scene_recovers_unlucky_exterior_commands_without_changing_spawn_rules(pose, monkeypatch, recover, feasible):
+    """Drive the real sampler/selector through 32 impossible exterior commands."""
+    class Layout:
+        def __init__(self):
+            self.spawn_z = torch.full((2, 17), 1.2)
+            self.hand_reservation = None
+            self.commands = 0
+
+        def sample_commands(self, ids, rng, **kwargs):
+            self.commands += 1
+            # Outside EEF X=.32 cannot reach a target at X=-.10 within .30m.
+            x = -.10 if self.commands <= 33 or not feasible else .10
+            target = torch.tensor([x, 0.]).expand(len(ids), -1).clone()
+            return target, target+torch.tensor([.08, 0.])
+
+        def sample(self, ids, rng, *, plan, return_complete):
+            target, goal, requested, _, _ = plan
+            local = torch.zeros(len(ids), 17, 3)
+            local[:, 0, :2] = target
+            active = torch.zeros(len(ids), 17, dtype=torch.bool)
+            active[:, 0] = True
+            return (local, torch.zeros(len(ids), 17), active, goal-target,
+                    requested, torch.ones(len(ids), dtype=torch.bool))
+
+    values = dict(pose=torch.tensor([[.32, .14, 1.2]]), angles=torch.zeros(1, 6),
+        collision_low=torch.tensor([[[.30, .12, 1.18], [.40, .12, 1.3]]]),
+        collision_high=torch.tensor([[[.34, .16, 1.22], [.44, .16, 1.34]]]),
+        pe=torch.zeros(1), re=torch.zeros(1), condition=torch.ones(1),
+        quat=torch.tensor([[1., 0., 0., 0.]]), hand=torch.zeros(1, 6),
+        drive=torch.zeros(1, 6), rpy=torch.zeros(1, 3), complete=torch.ones(1, dtype=torch.bool))
+    bank = dict(values=values, generated=1, calls=1, retained=1, build_s=0.)
+    cfg = SimpleNamespace(max_obstacles=5, goal_spawn_exterior_either_side=True,
+        goal_spawn_hand_target_distance_m=(.10,.30), goal_spawn_hand_within_shelf_strip=True,
+        goal_spawn_shelf_half_extents_m=(.2,.455), goal_spawn_object_edge_clearance_m=.02,
+        goal_spawn_recovery_batches=4 if recover else 0, goal_spawn_recovery_candidates=64)
+    bounds = torch.tensor([[-.02,-.02,-.04],[.02,.02,.04]]).expand(2,17,-1,-1)
+    env = SimpleNamespace(cfg=cfg, num_envs=2, _fast_layout=Layout(), _revision_bounds_t=bounds,
+        _refactor_spawn_z=torch.full((2,17),1.2),
+        _initial_pose_collision=SimpleNamespace(hand_boxes=torch.tensor([True, False])),
+        _initial_pose_rng=torch.Generator().manual_seed(19),
+        _revision_layout_rng=torch.Generator().manual_seed(42),
+        _goal_reset_rng=torch.Generator().manual_seed(42), _goal_spawn_outside_hand_bank=bank)
+    monkeypatch.setattr(pose, '_prepare', lambda env: None)
+    monkeypatch.setattr(pose, '_shared_frame', lambda *args, **kwargs: {})
+    monkeypatch.setattr(pose, '_extend_shared_bank', lambda *args, **kwargs: bank)
+    ids = torch.tensor([1])
+    origin, quat = torch.zeros(1,3), torch.tensor([[1.,0.,0.,0.]])
+    params = dict(outside_fraction=1., front_clearance=(.1,.2), outside_x_bounds=(.3,.4),
+                  lateral_offset=(.10,.18))
+    invoke = lambda: pose.sample_goal_spawn_scene(env, ids, origin, origin, quat,
+        origin, quat, quat, params, dict(min_goal_distance=.07,max_goal_distance=.15))
+    if not recover or not feasible:
+        with pytest.raises(RuntimeError, match='IK budget exhausted: count=1'):
+            invoke()
+        assert env._fast_layout.commands == (41 if recover else 33)
+    else:
+        output = invoke()
+        assert output[2][0,0] and output[2].sum() == 1
+        assert env._hand_spawn_outside.tolist() == [False,True]
+        assert pose._shared_eligible(env, values,
+            torch.tensor([[.10,0.,1.2]]), torch.tensor([[.18,0.]]), ids, .02,
+            outside=True, params=params).item()
+        assert env._initial_pose_metrics['Reset/hand_recovery_rows'] == 1
+    assert env._fast_layout.hand_reservation is None
+
+
+@pytest.mark.parametrize('constrain', [False, True])
+def test_robot_bank_filters_whole_hand_strip_before_capacity_selection(pose, monkeypatch, constrain):
+    class Model:
+        hand_boxes = torch.tensor([True])
+
+        def clear_boxes(self, low, high, *args, **kwargs):
+            return torch.ones(len(low), dtype=torch.bool)
+
+    class Chain:
+        def forward(self, angles):
+            return angles[:,:3], torch.zeros(len(angles),4)
+
+    env = SimpleNamespace(cfg=SimpleNamespace(goal_spawn_hand_within_shelf_strip=constrain,
+        goal_spawn_shelf_half_extents_m=(.2,.455),goal_spawn_object_edge_clearance_m=.02),
+        _initial_pose_collision=Model(),_initial_pose_rng=torch.Generator().manual_seed(19),
+        _fast_layout=SimpleNamespace(spawn_z=torch.ones(1,17)),_fast_ik=SimpleNamespace(chain=Chain()))
+    monkeypatch.setattr(pose,'_shared_frame',lambda *args,**kwargs: {})
+    def proposals(env,index,*args,**kwargs):
+        point=torch.tensor([[.1,.2,1.2]]).expand(1,8,-1).clone()
+        point[:,:4,1]=.50
+        angles=torch.zeros(1,8,6)
+        angles[...,:3]=point
+        return dict(pose=point,angles=angles,collision_low=point[:,:,None]-.02,
+            collision_high=point[:,:,None]+.02,complete=torch.ones(1,8,dtype=torch.bool))
+    monkeypatch.setattr(pose,'_fresh_proposals',proposals)
+    ids=torch.tensor([0])
+    origin,quat=torch.zeros(1,3),torch.tensor([[1.,0.,0.,0.]])
+    bank=pose._extend_shared_bank(env,ids,origin,origin,quat,origin,quat,{},.02,minimum=1,candidates=8)
+    assert bank['retained']==(4 if constrain else 8)
+    if constrain:
+        assert pose.hand_shelf_strip_mask(bank['values']['collision_low'],
+            bank['values']['collision_high'],Model.hand_boxes,.435).all()
