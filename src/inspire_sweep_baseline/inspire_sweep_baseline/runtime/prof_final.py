@@ -322,3 +322,7 @@ class ProfFinalGoalSpawnV1Env(ProfFinalEnv):
 
 class ProfFinalGoalSpawnV2Env(ProfFinalGoalSpawnV1Env):
     """Keep the complete V1 runtime; only the configured spawn geometry differs."""
+
+
+class ProfFinalGoalSpawnV3Env(ProfFinalGoalSpawnV2Env):
+    """Keep V2 lifecycle and policy interface with the V3 reset distribution."""

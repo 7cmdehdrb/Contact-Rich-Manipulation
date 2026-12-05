@@ -103,6 +103,27 @@ def exterior_eef_x(corners_eef, quaternion_shelf, front_clearance):
     return .2+front_clearance-points[..., 0].amin(-1)
 
 
+def sampled_hand_extents(env, hand, quaternion_shelf):
+    """V3 actual flexed-hand extrema relative to EEF, in the shelf frame."""
+    model, sampler = env._initial_pose_collision, env._initial_hand_randomizer
+    joints = sampler.default_joints[:1].expand(len(hand), -1).clone()
+    joints[:, sampler.hand_ids] = hand
+    origin = joints.new_zeros(len(hand), 3)
+    identity = joints.new_tensor([[1., 0., 0., 0.]]).expand(len(hand), -1)
+    position, rotation = model.link_poses(joints, origin, identity)
+    mask = model.hand_boxes
+    signs = joints.new_tensor([(a, b, c) for a in (-1., 1.) for b in (-1., 1.) for c in (-1., 1.)])
+    local = model.center[mask, None]+signs[None]*model.half[mask, None]
+    links = model.links[mask]
+    points = position[:, links, None]+quat_apply(
+        rotation[:, links, None].expand(-1, -1, 8, -1), local[None].expand(len(hand), -1, -1, -1))
+    eef_pos, eef_quat = (v[:1] for v in env._fast_default_eef)
+    points = quat_apply_inverse(eef_quat[:, None, None].expand(*points.shape[:-1], 4),
+                                points-eef_pos[:, None, None]).flatten(1, 2)
+    points = quat_apply(quaternion_shelf[:, None].expand(-1, points.shape[1], -1), points)
+    return points.amin(1), points.amax(1)
+
+
 def _target_boxes(env, ids, target):
     """Actual target bounds at the inherited -pi/2 target yaw."""
     bounds = env._revision_bounds_t[ids, 0]
@@ -165,11 +186,22 @@ def _fresh_proposals(env, ids, target, goal, default_local, base_pos, base_quat,
     clearance = low_gap+(high_gap-low_gap)*height_draw.flatten()
     poses[..., 2] = floor_aligned_eef_height(env._goal_spawn_open_hand_corners_eef,
         shelf_rotation, env._goal_spawn_floor_z, clearance).view(n, k)
+    legacy_fraction = getattr(env.cfg, 'goal_spawn_legacy_height_fraction', None)
+    if legacy_fraction is not None:
+        # Preserve both original distributions, with actual flexed-hand
+        # geometry for low placement and full-hand exterior clearance.
+        hand_low, _ = sampled_hand_extents(env, hand, shelf_rotation)
+        low_height = env._goal_spawn_floor_z+clearance-hand_low[:, 2]
+        legacy_height = repeat(default_local)[:, 2]+(2*height_draw.flatten()-1)*params['height_jitter']
+        legacy = torch.rand(n*k, device=ids.device, generator=rng) < legacy_fraction
+        poses[..., 2] = torch.where(legacy, legacy_height, low_height).view(n, k)
     if outside:
         lo, hi = env.cfg.goal_spawn_exterior_hand_front_clearance_m
         front_gap = lo+(hi-lo)*torch.rand(n*k, device=ids.device, generator=rng)
         poses[..., 0] = exterior_eef_x(env._goal_spawn_open_hand_corners_eef,
                                      shelf_rotation, front_gap).view(n, k)
+        if legacy_fraction is not None:
+            poses[..., 0] = (.2+front_gap-hand_low[:, 0]).view(n, k)
     world = repeat(shelf_pos)+quat_apply(repeat(shelf_quat), poses.flatten(0, 1))
     desired = quat_apply_inverse(repeat(base_quat), world-repeat(base_pos))
     initial = env._fast_initial[ids, None].expand(-1, k, -1).flatten(0, 1).contiguous()

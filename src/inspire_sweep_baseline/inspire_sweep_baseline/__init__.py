@@ -1962,6 +1962,31 @@ for _suffix, _config, _runner in (
         },
     )
 
+for _suffix, _config, _runner in (
+    ('woFT', 'ProfFinalGoalSpawnV3WoFTEnvCfg', 'ProfFinalGoalSpawnV3WoFTPPORunnerCfg'),
+    ('woTactile', 'ProfFinalGoalSpawnV3WoTactileEnvCfg', 'ProfFinalGoalSpawnV3WoTactilePPORunnerCfg'),
+    ('woFT-Tactile', 'ProfFinalGoalSpawnV3WoFTTactileEnvCfg', 'ProfFinalGoalSpawnV3WoFTTactilePPORunnerCfg'),
+):
+    gym.register(
+        id=f'inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-{_suffix}-v3',
+        entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV3Env',
+        disable_env_checker=True,
+        kwargs={
+            'env_cfg_entry_point': f'inspire_sweep_baseline.envs.prof_final_envs:{_config}',
+            'rsl_rl_cfg_entry_point': f'inspire_sweep_baseline.agent.prof_final_ppo_cfg:{_runner}',
+        },
+    )
+
+gym.register(
+    id='inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v3',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV3Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_envs:ProfFinalGoalSpawnV3EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:ProfFinalGoalSpawnV3PPORunnerCfg',
+    },
+)
+
 gym.register(
     id='inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v2',
     entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV2Env',

@@ -101,3 +101,32 @@ class ProfFinalGoalSpawnV1WoFTTactilePPORunnerCfg(ProfFinalGoalSpawnV1PPORunnerC
 @configclass
 class ProfFinalGoalSpawnV2PPORunnerCfg(ProfFinalGoalSpawnV1PPORunnerCfg):
     experiment_name = 'inspire_sweep_prof_final_goal_spawn_v2'
+
+
+@configclass
+class ProfFinalGoalSpawnV3PPORunnerCfg(ProfFinalGoalSpawnV2PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_v3'
+
+
+@configclass
+class ProfFinalGoalSpawnV3WoFTPPORunnerCfg(ProfFinalGoalSpawnV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_woft_v3'
+
+    def __post_init__(self):
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 102
+
+
+@configclass
+class ProfFinalGoalSpawnV3WoTactilePPORunnerCfg(ProfFinalGoalSpawnV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_wotactile_v3'
+
+    def __post_init__(self):
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 91
+
+
+@configclass
+class ProfFinalGoalSpawnV3WoFTTactilePPORunnerCfg(ProfFinalGoalSpawnV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_woft_tactile_v3'
+
+    def __post_init__(self):
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 85

@@ -27,6 +27,8 @@ parser.add_argument("--all-variants", action="store_true")
 parser.add_argument("--goal-spawn-v1", action="store_true",
                     help="Validate GoalSpawn-v1 and its observation-only sensor ablations")
 parser.add_argument("--variant", choices=("main", "woFT", "woTactile", "woFT-Tactile"), default="main")
+parser.add_argument("--goal-spawn-v3", action="store_true",
+                    help="Validate GoalSpawn-v3 sensor observation ablations")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
 
@@ -54,7 +56,7 @@ if args.all_variants:
             combined["status"] = "failed"
             combined["error"] = result.get("error", f"Child exited {child.returncode}")
             break
-    if args.goal_spawn_v1 and combined['status'] == 'passed':
+    if (args.goal_spawn_v1 or args.goal_spawn_v3) and combined['status'] == 'passed':
         import torch
         baseline = torch.load(args.output_dir.resolve()/'main'/'initial_physics.pt', weights_only=True)
         for variant in ('woFT', 'woTactile', 'woFT-Tactile'):
@@ -86,9 +88,9 @@ PREFIX = "inspire_sweep_baseline/Inspire-Sweep-Prof-Final"
 VARIANTS = [("-v0", 108, ()), ("-woFT-v0", 102, ("wrist_wrench",)),
             ("-woTactile-v0", 91, ("tactile",)),
             ("-woFT-Tactile-v0", 85, ("tactile", "wrist_wrench"))]
-if args.goal_spawn_v1:
+if (args.goal_spawn_v1 or args.goal_spawn_v3):
     PREFIX += '-GoalSpawn'
-    VARIANTS = [(suffix.replace('-v0', '-v1'), dim, removed) for suffix, dim, removed in VARIANTS]
+    VARIANTS = [(suffix.replace('-v0', '-v3' if args.goal_spawn_v3 else '-v1'), dim, removed) for suffix, dim, removed in VARIANTS]
 FAST = {"fast_initial_collision_fk", "fast_paired_tactile_projection",
         "fast_contact_sensor_reset", "prefetch_reset_scenes"}
 output = args.output_dir.resolve()
@@ -191,16 +193,18 @@ def resolve_class(reference):
 
 def compare_goal_spawn_contracts():
     """Every sensor variant may change only removed terms and model input dims."""
-    main = config(PREFIX+'-v1')
+    version_suffix = '-v3' if args.goal_spawn_v3 else '-v1'
+    main = config(PREFIX+version_suffix)
     main_values = normalized(main.to_dict())
-    parent_task = 'inspire_sweep_baseline/Inspire-Sweep-Prof-Final-v0'
+    parent_task = (PREFIX+'-v2' if args.goal_spawn_v3 else
+                   'inspire_sweep_baseline/Inspire-Sweep-Prof-Final-v0')
     parent_before = normalized(config(parent_task).to_dict())
     original_before = normalized(config(PREFIX+'-v0').to_dict())
     assert type(main).__bases__ == (type(config(parent_task)),)
-    runtime_ref = gym.spec(PREFIX+'-v1').entry_point
-    runner_cfg = config(PREFIX+'-v1', 'rsl_rl_cfg_entry_point')
+    runtime_ref = gym.spec(PREFIX+version_suffix).entry_point
+    runner_cfg = config(PREFIX+version_suffix, 'rsl_rl_cfg_entry_point')
     main_runner = normalized(runner_cfg.to_dict())
-    assert main.max_obstacles == 5 and main.obstacle_observation_slots == 16
+    assert main.max_obstacles == (10 if args.goal_spawn_v3 else 5) and main.obstacle_observation_slots == 16
     assert main_runner['obs_groups'] == {'actor': ['policy', 'obstacles'], 'critic': ['policy', 'obstacles']}
     report['configuration']['policy_order'] = list(main_values['observations']['policy'])
     for suffix, dim, removed in VARIANTS:
@@ -225,7 +229,7 @@ def compare_goal_spawn_contracts():
             environment_changes=differences(main_values, values), ppo_changes=delta,
             runtime=runtime_ref, sensors_rewards_spawn_controls_preserved=True,
             actor_and_critic_use_same_reduced_inputs=True)
-    assert normalized(config(PREFIX+'-v1').to_dict()) == main_values
+    assert normalized(config(PREFIX+version_suffix).to_dict()) == main_values
     assert normalized(config(parent_task).to_dict()) == parent_before
     assert normalized(config(PREFIX+'-v0').to_dict()) == original_before
     report['configuration']['original_config_preserved'] = True
@@ -336,7 +340,7 @@ def check_gpu(task, dim):
         assert observations["policy"].shape == (args.num_envs, dim)
         assert observations["obstacles"].shape == (args.num_envs, 176)
         assert all(torch.isfinite(value).all() for value in observations.values())
-        if args.goal_spawn_v1:
+        if (args.goal_spawn_v1 or args.goal_spawn_v3):
             torch.save(dict(objects=raw.scene['object_collection'].data.object_link_state_w.cpu(),
                 joints=raw.scene['robot'].data.joint_pos.cpu(),
                 goal=raw.command_manager.get_command('target_goal_pos').cpu(),
@@ -398,7 +402,7 @@ def check_gpu(task, dim):
 
 
 try:
-    if args.goal_spawn_v1:
+    if (args.goal_spawn_v1 or args.goal_spawn_v3):
         compare_goal_spawn_contracts()
     else:
         compare_contracts()

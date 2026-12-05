@@ -1,5 +1,9 @@
 # Inspire Sweep Baseline
 
+2026-12-05: **GoalSpawn-v3 센서 관측 제외3종** (`woFT`, `woTactile`, `woFT-Tactile`) 추가. 기본v3를 직접 상속하며 Actor/Critic 직접 입력만102/91/85D로 줄인다. 실제 센서·OBB176D·배치·보상·제어는 유지한다. [등록·명령·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-05_prof_final_goal_spawn_v3.md#후속--v3-센서-관측-ablation-3종).
+
+2026-12-05: **GoalSpawn-v3** 추가. v2 직접 상속, 목표7–15cm·장애물 요청0–10개·Final-v0 손가락 굽힘·낮은/v0 높이 후보50:50 혼합을 적용한다. 손 배치/거리/외부 시작/선분 금지 영역과 관측·보상·제어·PPO는 v2를 유지한다. [계약·GPU 검증·사진·학습 명령](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-05_prof_final_goal_spawn_v3.md).
+
 2026-12-05: **GoalSpawn-v2 학습 중 리셋 중단 수정**. 실제 손 안전 띠를 bank 유지 전에 검사하고, 일반32회 명령 탐색 소진 시 남은 환경만64명령×최대4회로 복구한다. 거리·외부 비율·목표·장애물 배치 조건과 학습 계약은 유지한다. [원인·회귀·GPU 검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-04_prof_final_goal_spawn_v2.md#후속-2026-12-05--학습-중-외부-핸드-탐색-예산-소진-수정).
 
 2026-12-04: **GoalSpawn-v2**는 v1을 직접 상속하며 손10cm·타겟8cm 선분 이동 면적의 정면 확장 영역을 장애물 스폰 검사에 추가한다. 초기 손/타겟·관측·보상·제어·PPO는 보존한다. [Task·계약·실제 사진·학습](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-04_prof_final_goal_spawn_v2.md).

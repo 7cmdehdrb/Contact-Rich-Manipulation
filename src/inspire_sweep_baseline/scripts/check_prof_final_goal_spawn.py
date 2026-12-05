@@ -120,6 +120,33 @@ def extrusion(a, b, front=.2):
 
 
 def compare_contracts(gym, load_cfg):
+    if TASK.endswith('-v3'):
+        parent_task = TASK[:-1]+'2'
+        parent = load_cfg(parent_task, 'env_cfg_entry_point')
+        child = load_cfg(TASK, 'env_cfg_entry_point')
+        before = normalized(parent.to_dict())
+        changes = differences(before, normalized(child.to_dict()))
+        assert {c['path'] for c in changes} == {
+            '/max_obstacles', '/goal_spawn_legacy_height_fraction',
+            '/events/object_spawn/params/ik_params/hand_drive_bounds'}, changes
+        assert child.max_obstacles == child._layout_capacity() == 10
+        assert child.goal_spawn_legacy_height_fraction == .5
+        base = load_cfg(PARENT, 'env_cfg_entry_point')
+        assert child.events.object_spawn.params['ik_params']['hand_drive_bounds'] == base.events.object_spawn.params['ik_params']['hand_drive_bounds']
+        assert type(child).__bases__ == (type(parent),)
+        def resolve(ref):
+            module, name = ref.split(':')
+            return getattr(importlib.import_module(module), name)
+        assert resolve(gym.spec(TASK).entry_point).__bases__ == (resolve(gym.spec(parent_task).entry_point),)
+        parent_runner = load_cfg(parent_task, 'rsl_rl_cfg_entry_point')
+        runner = load_cfg(TASK, 'rsl_rl_cfg_entry_point')
+        runner_changes = differences(normalized(parent_runner.to_dict()), normalized(runner.to_dict()))
+        assert {c['path'] for c in runner_changes} == {'/experiment_name'}, runner_changes
+        assert type(runner).__bases__ == (type(parent_runner),)
+        assert normalized(load_cfg(parent_task, 'env_cfg_entry_point').to_dict()) == before
+        return dict(environment_changes=changes, runner_changes=runner_changes,
+                    parent_config_preserved=True, direct_env_cfg_inheritance=True,
+                    direct_runtime_inheritance=True)
     if TASK.endswith('-v2'):
         parent_task = 'inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v1'
         parent = load_cfg(parent_task, 'env_cfg_entry_point')
@@ -286,7 +313,10 @@ def scene_rows(raw, torch, quat_apply, quat_apply_inverse):
     base_rotation = quat_mul(quat_conjugate(shelf.root_quat_w), robot.root_quat_w)
     hand_low, hand_high = model.boxes(robot.joint_pos, base_local, base_rotation)
     hand_gap = hand_low[:, model.hand_boxes, 2].amin(-1)-raw._goal_spawn_floor_z
-    assert ((hand_gap >= .008) & (hand_gap <= .022)).all(), ('Hand floor clearance', hand_gap)
+    if hasattr(raw.cfg, 'goal_spawn_legacy_height_fraction'):
+        assert (hand_gap >= .003).all(), ('Hand must clear the floor', hand_gap)
+    else:
+        assert ((hand_gap >= .008) & (hand_gap <= .022)).all(), ('Hand floor clearance', hand_gap)
     requested = getattr(raw, "_goal_spawn_requested", raw._active_object_mask[:, 1:].sum(-1))
     data = {"corners": corners.cpu().tolist(), "centers": centers.cpu().tolist(),
             "goals": goals.cpu().tolist(), "delta": goal_delta.cpu().tolist(),
@@ -696,7 +726,8 @@ def main():
     from cli_args import apply_renderer_compatibility
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=(TASK, "inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v1",
-                                         "inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v2"),
+                                         "inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v2",
+                                         "inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v3"),
                         default=TASK, help="Goal-spawn version to validate; v1 caps physical obstacles at five")
     parser.add_argument("--num_envs", "--num-envs", type=int, default=64)
     parser.add_argument("--steps", type=int, default=16)

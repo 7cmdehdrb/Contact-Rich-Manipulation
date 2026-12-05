@@ -306,3 +306,40 @@ class ProfFinalGoalSpawnV2EnvCfg(ProfFinalGoalSpawnV1EnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.events.object_spawn.params['max_goal_distance'] = .15
+
+
+@configclass
+class ProfFinalGoalSpawnV3EnvCfg(ProfFinalGoalSpawnV2EnvCfg):
+    """V2 placement with ten obstacles, Final hand flexion and mixed heights."""
+
+    max_obstacles: int = 10
+    goal_spawn_legacy_height_fraction: float = .5
+
+    def _layout_capacity(self):
+        return 10
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.object_spawn.params['ik_params']['hand_drive_bounds'] = (
+            (0., .3), (0., .55), (0., .55), (0., .55), (0., .5), (0., .15))
+
+
+@configclass
+class ProfFinalGoalSpawnV3WoFTEnvCfg(ProfFinalGoalSpawnV3EnvCfg):
+    """V3 with only the six F/T inputs removed from Actor and Critic."""
+
+    observations: ProfFinalWoFTObservationsCfg = ProfFinalWoFTObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV3WoTactileEnvCfg(ProfFinalGoalSpawnV3EnvCfg):
+    """V3 with only the seventeen tactile inputs removed."""
+
+    observations: ProfFinalWoTactileObservationsCfg = ProfFinalWoTactileObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV3WoFTTactileEnvCfg(ProfFinalGoalSpawnV3EnvCfg):
+    """V3 with both sensor observation terms removed."""
+
+    observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()
