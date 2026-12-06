@@ -12,6 +12,7 @@ def initialize_segment_spawn_geometry(env, env_ids):
     initialize_fast_geometry(env, env_ids, layout_class=partial(
         SegmentSweptSpawnLayout, workspace_inset=env.cfg.target_workspace_inset_m,
         spawn_extra_inset=env.cfg.target_spawn_extra_inset_m,
+        spawn_front_relaxation_m=getattr(env.cfg, 'target_spawn_front_relaxation_m', 0.),
         shelf_half_extents=env.cfg.goal_spawn_shelf_half_extents_m,
         boundary_clearance=env.cfg.goal_spawn_object_edge_clearance_m,
         hand_segment_width_m=env.cfg.goal_spawn_hand_segment_width_m,
@@ -56,7 +57,7 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
                           observation_noise=.01, visibility_threshold=.35,
                           visibility_flip_probability=.01, observation_swap_probability=.1,
                           position_std_m=.003, size_std_fraction=.03, angle_std_deg=2.,
-                          support_std_m=.0003):
+                          support_std_m=.0003, scene_sampler=None):
     """Fresh goal-conditioned hand/clutter reset, then the parent's perception."""
     from time import perf_counter
     from isaaclab.utils.math import quat_apply_inverse, quat_conjugate, quat_mul
@@ -79,7 +80,7 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
         visibility_flip_probability=visibility_flip_probability,
         observation_swap_probability=observation_swap_probability,
         reuse_unchanged_states=True, inactive_positions=test_inactive_positions(env)[ids],
-        populate_legacy_observation=False, scene_sampler=sample_goal_spawn_scene)
+        populate_legacy_observation=False, scene_sampler=sample_goal_spawn_scene if scene_sampler is None else scene_sampler)
     cache_static_local_com(env)
     placed = perf_counter()
     objects, shelf = env.scene['object_collection'], env.scene['shelf'].data.root_state_w[ids]
@@ -111,3 +112,14 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
         'Reset/batch_ms': 1000*(perf_counter()-started),
         **env._initial_pose_metrics,
     }
+
+
+def initialize_revision_spawn_geometry(env, env_ids):
+    """V5: random-yaw Revision geometry, with separate interior/boundary radii."""
+    from functools import partial
+    from .wrench_refactor_relative_ik_test import initialize_fast_geometry
+    from ..common.prof_final_revision_spawn import RevisionRandomYawSpawnLayout
+    initialize_fast_geometry(env, env_ids, layout_class=partial(
+        RevisionRandomYawSpawnLayout, workspace_inset=env.cfg.target_workspace_inset_m,
+        spawn_extra_inset=0.))
+    env._fast_layout.failure_directory = getattr(env.cfg, 'log_dir', None)

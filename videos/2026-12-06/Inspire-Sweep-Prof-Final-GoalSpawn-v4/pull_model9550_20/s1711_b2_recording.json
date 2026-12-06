@@ -1,0 +1,11 @@
+{
+  "batch_id": "s1711_b2",
+  "status": "passed",
+  "initial_batch_physics_exact": true,
+  "case_ids": [
+    "pull_07_s1711_e482",
+    "pull_09_s1711_e352",
+    "pull_10_s1711_e218"
+  ],
+  "elapsed_s": 82.31719859999976
+}

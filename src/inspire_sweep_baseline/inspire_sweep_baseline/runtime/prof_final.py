@@ -326,3 +326,19 @@ class ProfFinalGoalSpawnV2Env(ProfFinalGoalSpawnV1Env):
 
 class ProfFinalGoalSpawnV3Env(ProfFinalGoalSpawnV2Env):
     """Keep V2 lifecycle and policy interface with the V3 reset distribution."""
+
+
+class ProfFinalGoalSpawnV4Env(ProfFinalGoalSpawnV3Env):
+    """Keep V3 lifecycle; child configuration enables aligned spawn filtering."""
+
+
+class ProfFinalGoalSpawnV5Env(ProfFinalGoalSpawnV4Env):
+    """V4 lifecycle, with V5's event-owned Revision-style spawning."""
+
+    def reset(self, seed=None, env_ids=None, options=None):
+        if seed is not None:
+            self._revision_layout_rng.manual_seed(seed)
+            self._goal_reset_seed = seed + 1707
+            if hasattr(self, '_goal_reset_rng'):
+                self._goal_reset_rng.manual_seed(self._goal_reset_seed)
+        return super().reset(seed=seed, env_ids=env_ids, options=options)

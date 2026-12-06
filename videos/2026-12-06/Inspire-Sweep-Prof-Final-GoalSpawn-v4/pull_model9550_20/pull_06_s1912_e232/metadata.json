@@ -1,0 +1,4469 @@
+{
+  "case": {
+    "env_id": 232,
+    "category": "Pull",
+    "target_xyz": [
+      -0.07393264770507812,
+      -0.23989582061767578,
+      1.1285465955734253
+    ],
+    "hand_xyz": [
+      0.12474226951599121,
+      -0.24614453315734863,
+      1.111451268196106
+    ],
+    "goal_xyz": [
+      0.012582778930664062,
+      -0.2257826328277588,
+      1.0499999523162842
+    ],
+    "anchor_xyz": [
+      -0.07393264770507812,
+      -0.23989582061767578,
+      1.1285465955734253
+    ],
+    "goal_distance_m": 0.08765900135040283,
+    "original_goal_distance_m": 0.08765900135040283,
+    "hand_distance_xy_m": 0.19877316057682037,
+    "hand_distance_3d_m": 0.199506938457489,
+    "goal_side_m": 0.19507700204849243,
+    "approach_lateral_m": 0.038154054433107376,
+    "clock_angle_deg": 170.73500061035156,
+    "obstacles": 0,
+    "outside": false,
+    "target_kind": 5,
+    "target_scale": 0.9697113255289579,
+    "visible_obbs": 0,
+    "hand_bottom_clearance_m": 0.012801170349121094,
+    "target_dimensions_m": [
+      0.08260253071784973,
+      0.040227681398391724,
+      0.15709324181079865
+    ],
+    "initial_hand_drive": [
+      0.21975891292095184,
+      0.3674442768096924,
+      0.4846738278865814,
+      0.2700279951095581,
+      0.2584806978702545,
+      0.09922908991575241
+    ],
+    "finger_direction": [
+      -0.9992488622665405,
+      -0.03886345773935318,
+      2.7939677238464355e-08
+    ],
+    "palm_direction": [
+      0.038731649518013,
+      -0.9958574771881104,
+      0.0822896957397461
+    ],
+    "steps": 500,
+    "final_goal_distance_m": 0.08739446103572845,
+    "min_goal_distance_m": 0.08739446103572845,
+    "min_hand_distance_m": 0.09680631011724472,
+    "contact_steps": 0,
+    "ever_goal": false,
+    "goal_steps": 0,
+    "first_goal_step": -1,
+    "max_displacement_m": 0.0002767246915027499,
+    "max_goal_progress_m": 0.000264577945927158,
+    "max_cross_track_m": 0.00019162280659656972,
+    "first_contact_step": -1,
+    "final_target_xyz": [
+      -0.07365846633911133,
+      -0.23993325233459473,
+      1.1285455226898193
+    ],
+    "final_hand_xyz": [
+      0.004462480545043945,
+      -0.1905231475830078,
+      1.160931944847107
+    ],
+    "terminations": {
+      "object_fall_or_tilt": false,
+      "shelf_failure": false,
+      "timeout": true,
+      "success": false,
+      "tcp_linear_velocity": false
+    },
+    "success": false,
+    "timeout": true,
+    "seed": 1912,
+    "approach_angle_deg": 168.93352442313886,
+    "goal_edge_clearance_m": 0.1673033803701401,
+    "start_edge_clearance_m": 0.10595351159572602,
+    "goal_progress_fraction": 0.003018263291291102,
+    "failure_mode": "no_recognized_contact",
+    "video_group": "goal_side_failure",
+    "video_number": 6,
+    "case_id": "pull_06_s1912_e232"
+  },
+  "initial_batch_physics_exact": true,
+  "frames": 251,
+  "trace": [
+    {
+      "step": 0,
+      "t_s": 0.0,
+      "goal_error_cm": 8.765900135040283,
+      "finger_axis_tilt_from_horizontal_deg": 0.00017502359748184894,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.29137834906578064,
+        -1.5209894180297852,
+        1.9416683912277222,
+        -0.37696582078933716,
+        1.8195768594741821,
+        -1.4775607585906982
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 2,
+      "t_s": 0.04,
+      "goal_error_cm": 8.750087767839432,
+      "finger_axis_tilt_from_horizontal_deg": 0.03391109079615385,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.2850421667098999,
+        -1.5198981761932373,
+        1.930127501487732,
+        -0.36725524067878723,
+        1.8042219877243042,
+        -1.487446665763855
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 4,
+      "t_s": 0.08,
+      "goal_error_cm": 8.75011533498764,
+      "finger_axis_tilt_from_horizontal_deg": 0.07983117679730944,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.27052438259124756,
+        -1.5200352668762207,
+        1.9114106893539429,
+        -0.34948769211769104,
+        1.7706377506256104,
+        -1.5056339502334595
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 6,
+      "t_s": 0.12,
+      "goal_error_cm": 8.748570084571838,
+      "finger_axis_tilt_from_horizontal_deg": 0.11207729923655066,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.25265228748321533,
+        -1.5197378396987915,
+        1.8895496129989624,
+        -0.32877087593078613,
+        1.7285584211349487,
+        -1.5291799306869507
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 8,
+      "t_s": 0.16,
+      "goal_error_cm": 8.748844265937805,
+      "finger_axis_tilt_from_horizontal_deg": 0.07853788191088047,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.23498792946338654,
+        -1.5161560773849487,
+        1.8665722608566284,
+        -0.30900654196739197,
+        1.684613823890686,
+        -1.5557148456573486
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 10,
+      "t_s": 0.2,
+      "goal_error_cm": 8.748769760131836,
+      "finger_axis_tilt_from_horizontal_deg": 0.07719881008121672,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.2197033017873764,
+        -1.5079240798950195,
+        1.8437365293502808,
+        -0.2918410003185272,
+        1.6443723440170288,
+        -1.585599660873413
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 12,
+      "t_s": 0.24,
+      "goal_error_cm": 8.749103546142578,
+      "finger_axis_tilt_from_horizontal_deg": 0.36353226741287153,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.20727896690368652,
+        -1.4970146417617798,
+        1.822775959968567,
+        -0.2769116759300232,
+        1.6104129552841187,
+        -1.6160495281219482
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 14,
+      "t_s": 0.28,
+      "goal_error_cm": 8.747899532318115,
+      "finger_axis_tilt_from_horizontal_deg": 0.6415440458483201,
+      "target_bottom_gap_cm": -0.0002980232238769531,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.19543184340000153,
+        -1.4875465631484985,
+        1.8082993030548096,
+        -0.26715657114982605,
+        1.5802700519561768,
+        -1.6448755264282227
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 16,
+      "t_s": 0.32,
+      "goal_error_cm": 8.748006075620651,
+      "finger_axis_tilt_from_horizontal_deg": 0.8998556122392937,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.18424759805202484,
+        -1.479560375213623,
+        1.7978365421295166,
+        -0.26026034355163574,
+        1.5528517961502075,
+        -1.6715642213821411
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 18,
+      "t_s": 0.36,
+      "goal_error_cm": 8.748433738946915,
+      "finger_axis_tilt_from_horizontal_deg": 1.2145912359282638,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.17365485429763794,
+        -1.4725109338760376,
+        1.7885712385177612,
+        -0.25261440873146057,
+        1.5274688005447388,
+        -1.6973437070846558
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 20,
+      "t_s": 0.4,
+      "goal_error_cm": 8.748578280210495,
+      "finger_axis_tilt_from_horizontal_deg": 1.5167659081028102,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.1634528487920761,
+        -1.4658820629119873,
+        1.7785383462905884,
+        -0.2439798265695572,
+        1.5034016370773315,
+        -1.7237223386764526
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 22,
+      "t_s": 0.44,
+      "goal_error_cm": 8.748716115951538,
+      "finger_axis_tilt_from_horizontal_deg": 1.8683840109901764,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.1539772003889084,
+        -1.4593846797943115,
+        1.7682056427001953,
+        -0.23402802646160126,
+        1.481242299079895,
+        -1.7500721216201782
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 24,
+      "t_s": 0.48,
+      "goal_error_cm": 8.748883754014969,
+      "finger_axis_tilt_from_horizontal_deg": 2.235558979464038,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.14473287761211395,
+        -1.4531466960906982,
+        1.757665991783142,
+        -0.2233102172613144,
+        1.4600214958190918,
+        -1.7767469882965088
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 26,
+      "t_s": 0.52,
+      "goal_error_cm": 8.748162537813187,
+      "finger_axis_tilt_from_horizontal_deg": 2.601566067103739,
+      "target_bottom_gap_cm": -0.00017881393432617188,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.13574129343032837,
+        -1.4471936225891113,
+        1.7471671104431152,
+        -0.2123241424560547,
+        1.4398109912872314,
+        -1.8023396730422974
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 28,
+      "t_s": 0.56,
+      "goal_error_cm": 8.74883309006691,
+      "finger_axis_tilt_from_horizontal_deg": 3.025512234620766,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.12770001590251923,
+        -1.4420011043548584,
+        1.7372655868530273,
+        -0.2000843584537506,
+        1.421309471130371,
+        -1.823897361755371
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 30,
+      "t_s": 0.6,
+      "goal_error_cm": 8.748169988393784,
+      "finger_axis_tilt_from_horizontal_deg": 3.455008331029893,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.1193697601556778,
+        -1.436725378036499,
+        1.7270727157592773,
+        -0.18747206032276154,
+        1.4031068086624146,
+        -1.844589114189148
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 32,
+      "t_s": 0.64,
+      "goal_error_cm": 8.748551458120346,
+      "finger_axis_tilt_from_horizontal_deg": 3.952210927335059,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.11076845228672028,
+        -1.4314929246902466,
+        1.716930627822876,
+        -0.17355865240097046,
+        1.3843291997909546,
+        -1.8639686107635498
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 34,
+      "t_s": 0.68,
+      "goal_error_cm": 8.748193830251694,
+      "finger_axis_tilt_from_horizontal_deg": 4.496390409600704,
+      "target_bottom_gap_cm": -0.00022649765014648438,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.10311812162399292,
+        -1.427842140197754,
+        1.7058336734771729,
+        -0.1562313288450241,
+        1.368407130241394,
+        -1.8819334506988525
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 36,
+      "t_s": 0.72,
+      "goal_error_cm": 8.74909982085228,
+      "finger_axis_tilt_from_horizontal_deg": 4.991078852652444,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.09543130546808243,
+        -1.4230127334594727,
+        1.694652795791626,
+        -0.14081183075904846,
+        1.3528556823730469,
+        -1.9006216526031494
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 38,
+      "t_s": 0.76,
+      "goal_error_cm": 8.74805748462677,
+      "finger_axis_tilt_from_horizontal_deg": 5.474047967841176,
+      "target_bottom_gap_cm": -0.0002384185791015625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.08799297362565994,
+        -1.4186533689498901,
+        1.6840026378631592,
+        -0.12557442486286163,
+        1.3377605676651,
+        -1.9181219339370728
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 40,
+      "t_s": 0.8,
+      "goal_error_cm": 8.748158812522888,
+      "finger_axis_tilt_from_horizontal_deg": 6.010628964766415,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.08083991706371307,
+        -1.4144586324691772,
+        1.672245740890503,
+        -0.10805138200521469,
+        1.3244378566741943,
+        -1.9341777563095093
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 42,
+      "t_s": 0.84,
+      "goal_error_cm": 8.74827653169632,
+      "finger_axis_tilt_from_horizontal_deg": 6.564594469001451,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.07372335344552994,
+        -1.4100505113601685,
+        1.6612060070037842,
+        -0.09102863073348999,
+        1.3106017112731934,
+        -1.9504727125167847
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 44,
+      "t_s": 0.88,
+      "goal_error_cm": 8.748669177293777,
+      "finger_axis_tilt_from_horizontal_deg": 7.141943547033327,
+      "target_bottom_gap_cm": 3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.06681876629590988,
+        -1.4057676792144775,
+        1.650132417678833,
+        -0.07332561910152435,
+        1.2975250482559204,
+        -1.9652397632598877
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 46,
+      "t_s": 0.92,
+      "goal_error_cm": 8.747908473014832,
+      "finger_axis_tilt_from_horizontal_deg": 7.611407647193388,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.059742506593465805,
+        -1.4016082286834717,
+        1.6415760517120361,
+        -0.05985056608915329,
+        1.284337043762207,
+        -1.9786443710327148
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 48,
+      "t_s": 0.96,
+      "goal_error_cm": 8.748618513345718,
+      "finger_axis_tilt_from_horizontal_deg": 8.046434755364052,
+      "target_bottom_gap_cm": 4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.05273040756583214,
+        -1.3985178470611572,
+        1.633367896080017,
+        -0.04620128497481346,
+        1.2716206312179565,
+        -1.991430401802063
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 50,
+      "t_s": 1.0,
+      "goal_error_cm": 8.748438209295273,
+      "finger_axis_tilt_from_horizontal_deg": 8.446193005251512,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.04598770663142204,
+        -1.3963505029678345,
+        1.6251105070114136,
+        -0.03219076991081238,
+        1.2603493928909302,
+        -2.00231671333313
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 52,
+      "t_s": 1.04,
+      "goal_error_cm": 8.749081194400787,
+      "finger_axis_tilt_from_horizontal_deg": 8.776055122919411,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.0391242578625679,
+        -1.3933327198028564,
+        1.6168525218963623,
+        -0.02020172029733658,
+        1.2485307455062866,
+        -2.013197660446167
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 54,
+      "t_s": 1.08,
+      "goal_error_cm": 8.748313039541245,
+      "finger_axis_tilt_from_horizontal_deg": 9.164436356626142,
+      "target_bottom_gap_cm": -0.00013113021850585938,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.032480861991643906,
+        -1.3894249200820923,
+        1.6074416637420654,
+        -0.006754553411155939,
+        1.2365326881408691,
+        -2.0239596366882324
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 56,
+      "t_s": 1.12,
+      "goal_error_cm": 8.749673515558243,
+      "finger_axis_tilt_from_horizontal_deg": 9.639297551866289,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.026243168860673904,
+        -1.3849273920059204,
+        1.5959937572479248,
+        0.009829804301261902,
+        1.2247600555419922,
+        -2.0355489253997803
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 58,
+      "t_s": 1.16,
+      "goal_error_cm": 8.748458325862885,
+      "finger_axis_tilt_from_horizontal_deg": 10.203515276248147,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.02006988413631916,
+        -1.380883812904358,
+        1.5849255323410034,
+        0.028285250067710876,
+        1.213075876235962,
+        -2.0469143390655518
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 60,
+      "t_s": 1.2,
+      "goal_error_cm": 8.748771995306015,
+      "finger_axis_tilt_from_horizontal_deg": 10.733512301240593,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.014110995456576347,
+        -1.3766915798187256,
+        1.5736111402511597,
+        0.04632547125220299,
+        1.2018764019012451,
+        -2.0563416481018066
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 62,
+      "t_s": 1.24,
+      "goal_error_cm": 8.748297393321991,
+      "finger_axis_tilt_from_horizontal_deg": 11.19793235320609,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.008028001524508,
+        -1.3724937438964844,
+        1.5634068250656128,
+        0.06212193891406059,
+        1.1907917261123657,
+        -2.0661563873291016
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 64,
+      "t_s": 1.28,
+      "goal_error_cm": 8.748380094766617,
+      "finger_axis_tilt_from_horizontal_deg": 11.673002378087224,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        0.0016573010943830013,
+        -1.368843913078308,
+        1.5544054508209229,
+        0.07749967277050018,
+        1.1806730031967163,
+        -2.075376510620117
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 66,
+      "t_s": 1.32,
+      "goal_error_cm": 8.74873697757721,
+      "finger_axis_tilt_from_horizontal_deg": 12.137314474189347,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.0035503662656992674,
+        -1.365588903427124,
+        1.5446436405181885,
+        0.09366351366043091,
+        1.1723796129226685,
+        -2.0878071784973145
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 68,
+      "t_s": 1.36,
+      "goal_error_cm": 8.747956156730652,
+      "finger_axis_tilt_from_horizontal_deg": 12.615223485458836,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.008724126033484936,
+        -1.3614424467086792,
+        1.5340776443481445,
+        0.11016469448804855,
+        1.163701057434082,
+        -2.099581718444824
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 70,
+      "t_s": 1.4000000000000001,
+      "goal_error_cm": 8.747772127389908,
+      "finger_axis_tilt_from_horizontal_deg": 13.056411439920256,
+      "target_bottom_gap_cm": -0.00022649765014648438,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.014163577929139137,
+        -1.357109546661377,
+        1.523911476135254,
+        0.12562882900238037,
+        1.1541353464126587,
+        -2.1099860668182373
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 72,
+      "t_s": 1.44,
+      "goal_error_cm": 8.747494220733643,
+      "finger_axis_tilt_from_horizontal_deg": 13.456249672954634,
+      "target_bottom_gap_cm": -0.00022649765014648438,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.0196462944149971,
+        -1.3530775308609009,
+        1.5142488479614258,
+        0.1402469426393509,
+        1.144438624382019,
+        -2.1192786693573
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 74,
+      "t_s": 1.48,
+      "goal_error_cm": 8.748243004083633,
+      "finger_axis_tilt_from_horizontal_deg": 13.854802726773372,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.025125278159976006,
+        -1.3496533632278442,
+        1.5048227310180664,
+        0.15530449151992798,
+        1.13507080078125,
+        -2.1275429725646973
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 76,
+      "t_s": 1.52,
+      "goal_error_cm": 8.747991919517517,
+      "finger_axis_tilt_from_horizontal_deg": 14.265772781088238,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.030464595183730125,
+        -1.3461493253707886,
+        1.495121955871582,
+        0.1708599030971527,
+        1.1261889934539795,
+        -2.1350901126861572
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 78,
+      "t_s": 1.56,
+      "goal_error_cm": 8.748281747102737,
+      "finger_axis_tilt_from_horizontal_deg": 14.63818210234368,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.03556365892291069,
+        -1.3422393798828125,
+        1.4856958389282227,
+        0.18508929014205933,
+        1.1173171997070312,
+        -2.1426172256469727
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 80,
+      "t_s": 1.6,
+      "goal_error_cm": 8.74851793050766,
+      "finger_axis_tilt_from_horizontal_deg": 14.988834886777127,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.04047337919473648,
+        -1.3384935855865479,
+        1.4765558242797852,
+        0.1988455057144165,
+        1.1086843013763428,
+        -2.149897575378418
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 82,
+      "t_s": 1.6400000000000001,
+      "goal_error_cm": 8.748345077037811,
+      "finger_axis_tilt_from_horizontal_deg": 15.326259821413222,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.04519708454608917,
+        -1.3347668647766113,
+        1.4674272537231445,
+        0.21239256858825684,
+        1.1004271507263184,
+        -2.156801462173462
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 84,
+      "t_s": 1.68,
+      "goal_error_cm": 8.748184144496918,
+      "finger_axis_tilt_from_horizontal_deg": 15.652128850483994,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.04975743219256401,
+        -1.331013798713684,
+        1.4584283828735352,
+        0.22561456263065338,
+        1.092405915260315,
+        -2.1636171340942383
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 86,
+      "t_s": 1.72,
+      "goal_error_cm": 8.747145533561707,
+      "finger_axis_tilt_from_horizontal_deg": 16.12023029522339,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.05291292071342468,
+        -1.3316271305084229,
+        1.4504015445709229,
+        0.24432343244552612,
+        1.0885612964630127,
+        -2.1714887619018555
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 88,
+      "t_s": 1.76,
+      "goal_error_cm": 8.747486770153046,
+      "finger_axis_tilt_from_horizontal_deg": 16.53621666456319,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.055724989622831345,
+        -1.3295432329177856,
+        1.4414201974868774,
+        0.26021790504455566,
+        1.0851249694824219,
+        -2.1790010929107666
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 90,
+      "t_s": 1.8,
+      "goal_error_cm": 8.747248351573944,
+      "finger_axis_tilt_from_horizontal_deg": 16.853564605371513,
+      "target_bottom_gap_cm": -7.152557373046875e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.05919830873608589,
+        -1.325541615486145,
+        1.4333521127700806,
+        0.2718510627746582,
+        1.0792738199234009,
+        -2.186979055404663
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 92,
+      "t_s": 1.84,
+      "goal_error_cm": 8.746542036533356,
+      "finger_axis_tilt_from_horizontal_deg": 17.14183420278331,
+      "target_bottom_gap_cm": -0.0002503395080566406,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.06285880506038666,
+        -1.32045316696167,
+        1.4250437021255493,
+        0.28238189220428467,
+        1.0724343061447144,
+        -2.193260669708252
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 94,
+      "t_s": 1.8800000000000001,
+      "goal_error_cm": 8.747463673353195,
+      "finger_axis_tilt_from_horizontal_deg": 17.49256581722613,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.06651478260755539,
+        -1.31438148021698,
+        1.414476752281189,
+        0.2957148253917694,
+        1.0648094415664673,
+        -2.2011635303497314
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 96,
+      "t_s": 1.92,
+      "goal_error_cm": 8.747213333845139,
+      "finger_axis_tilt_from_horizontal_deg": 17.822841604496496,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.07033202797174454,
+        -1.3100446462631226,
+        1.4053744077682495,
+        0.3089222013950348,
+        1.0577187538146973,
+        -2.2072858810424805
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 98,
+      "t_s": 1.96,
+      "goal_error_cm": 8.747832477092743,
+      "finger_axis_tilt_from_horizontal_deg": 18.095118895218885,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.07351597398519516,
+        -1.306516408920288,
+        1.3977068662643433,
+        0.3202025294303894,
+        1.0513863563537598,
+        -2.2134907245635986
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 100,
+      "t_s": 2.0,
+      "goal_error_cm": 8.747044205665588,
+      "finger_axis_tilt_from_horizontal_deg": 18.291328698862955,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.07681817561388016,
+        -1.303541660308838,
+        1.3918014764785767,
+        0.32894790172576904,
+        1.0447829961776733,
+        -2.214664936065674
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 102,
+      "t_s": 2.04,
+      "goal_error_cm": 8.74650701880455,
+      "finger_axis_tilt_from_horizontal_deg": 18.49819488259931,
+      "target_bottom_gap_cm": -0.0002384185791015625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.07889893651008606,
+        -1.2999681234359741,
+        1.3846763372421265,
+        0.3381600081920624,
+        1.0398285388946533,
+        -2.2157599925994873
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 104,
+      "t_s": 2.08,
+      "goal_error_cm": 8.746668696403503,
+      "finger_axis_tilt_from_horizontal_deg": 18.727374969835367,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.0808548778295517,
+        -1.2998842000961304,
+        1.3803460597991943,
+        0.34768712520599365,
+        1.0380902290344238,
+        -2.216639995574951
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 106,
+      "t_s": 2.12,
+      "goal_error_cm": 8.746518939733505,
+      "finger_axis_tilt_from_horizontal_deg": 18.9499929762434,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.08298788964748383,
+        -1.2977063655853271,
+        1.3743948936462402,
+        0.35679009556770325,
+        1.0355911254882812,
+        -2.2200264930725098
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 108,
+      "t_s": 2.16,
+      "goal_error_cm": 8.74713882803917,
+      "finger_axis_tilt_from_horizontal_deg": 19.200291948505033,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.08605607599020004,
+        -1.295520544052124,
+        1.3680521249771118,
+        0.3672972321510315,
+        1.0317463874816895,
+        -2.2226364612579346
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 110,
+      "t_s": 2.2,
+      "goal_error_cm": 8.747052401304245,
+      "finger_axis_tilt_from_horizontal_deg": 19.47507355199401,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.08998841047286987,
+        -1.2925708293914795,
+        1.360705018043518,
+        0.3790723383426666,
+        1.0263001918792725,
+        -2.226337432861328
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 112,
+      "t_s": 2.24,
+      "goal_error_cm": 8.74626412987709,
+      "finger_axis_tilt_from_horizontal_deg": 19.673560351198145,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.09293334931135178,
+        -1.2890002727508545,
+        1.354693055152893,
+        0.3873319923877716,
+        1.0209330320358276,
+        -2.2292327880859375
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 114,
+      "t_s": 2.2800000000000002,
+      "goal_error_cm": 8.747424930334091,
+      "finger_axis_tilt_from_horizontal_deg": 19.826454368875133,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.09538215398788452,
+        -1.2857239246368408,
+        1.3494977951049805,
+        0.3940066993236542,
+        1.016059398651123,
+        -2.2316973209381104
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 116,
+      "t_s": 2.32,
+      "goal_error_cm": 8.747037500143051,
+      "finger_axis_tilt_from_horizontal_deg": 20.116489404840163,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.09637217968702316,
+        -1.2847893238067627,
+        1.3445194959640503,
+        0.4042664170265198,
+        1.0159651041030884,
+        -2.234008550643921
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 118,
+      "t_s": 2.36,
+      "goal_error_cm": 8.746613562107086,
+      "finger_axis_tilt_from_horizontal_deg": 20.566674536004022,
+      "target_bottom_gap_cm": -0.00013113021850585938,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.09696372598409653,
+        -1.2844980955123901,
+        1.3388699293136597,
+        0.41800206899642944,
+        1.0196925401687622,
+        -2.2384033203125
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 120,
+      "t_s": 2.4,
+      "goal_error_cm": 8.747287839651108,
+      "finger_axis_tilt_from_horizontal_deg": 20.974693857137453,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.09744837135076523,
+        -1.2816585302352905,
+        1.3323349952697754,
+        0.4294915795326233,
+        1.0221127271652222,
+        -2.246767282485962
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 122,
+      "t_s": 2.44,
+      "goal_error_cm": 8.746103942394257,
+      "finger_axis_tilt_from_horizontal_deg": 21.17979257023516,
+      "target_bottom_gap_cm": -0.00022649765014648438,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.09872351586818695,
+        -1.277809500694275,
+        1.3269445896148682,
+        0.4360690414905548,
+        1.019878625869751,
+        -2.25254225730896
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 124,
+      "t_s": 2.48,
+      "goal_error_cm": 8.746343106031418,
+      "finger_axis_tilt_from_horizontal_deg": 21.237500895118416,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.10096891224384308,
+        -1.274992823600769,
+        1.32411789894104,
+        0.4389791190624237,
+        1.0149987936019897,
+        -2.2527430057525635
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 126,
+      "t_s": 2.52,
+      "goal_error_cm": 8.74631553888321,
+      "finger_axis_tilt_from_horizontal_deg": 21.241337072305512,
+      "target_bottom_gap_cm": -0.00017881393432617188,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.10313485562801361,
+        -1.2725788354873657,
+        1.3211456537246704,
+        0.44145578145980835,
+        1.0097378492355347,
+        -2.2517757415771484
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 128,
+      "t_s": 2.56,
+      "goal_error_cm": 8.746292442083359,
+      "finger_axis_tilt_from_horizontal_deg": 21.26060923650817,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1049783006310463,
+        -1.2703701257705688,
+        1.3172886371612549,
+        0.44514718651771545,
+        1.0051487684249878,
+        -2.251058340072632
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 130,
+      "t_s": 2.6,
+      "goal_error_cm": 8.746225386857986,
+      "finger_axis_tilt_from_horizontal_deg": 21.3060981789314,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.10655141621828079,
+        -1.2681512832641602,
+        1.3128820657730103,
+        0.4497004747390747,
+        1.0012750625610352,
+        -2.251307487487793
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 132,
+      "t_s": 2.64,
+      "goal_error_cm": 8.746947348117828,
+      "finger_axis_tilt_from_horizontal_deg": 21.36003868682727,
+      "target_bottom_gap_cm": -7.152557373046875e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.10793135315179825,
+        -1.2657157182693481,
+        1.3085824251174927,
+        0.4540039598941803,
+        0.9977261424064636,
+        -2.252443552017212
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 134,
+      "t_s": 2.68,
+      "goal_error_cm": 8.747413754463196,
+      "finger_axis_tilt_from_horizontal_deg": 21.347437654956654,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.10935777425765991,
+        -1.2632718086242676,
+        1.3054791688919067,
+        0.4557186961174011,
+        0.9940133094787598,
+        -2.2535088062286377
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 136,
+      "t_s": 2.72,
+      "goal_error_cm": 8.747872710227966,
+      "finger_axis_tilt_from_horizontal_deg": 21.23839855896152,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.11109892278909683,
+        -1.2614933252334595,
+        1.3041436672210693,
+        0.4545930325984955,
+        0.9892269372940063,
+        -2.255539894104004
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 138,
+      "t_s": 2.7600000000000002,
+      "goal_error_cm": 8.746770769357681,
+      "finger_axis_tilt_from_horizontal_deg": 21.226351999212074,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1127423644065857,
+        -1.2598339319229126,
+        1.3009355068206787,
+        0.4572853446006775,
+        0.9853419065475464,
+        -2.2572476863861084
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 140,
+      "t_s": 2.8000000000000003,
+      "goal_error_cm": 8.747484534978867,
+      "finger_axis_tilt_from_horizontal_deg": 21.289376521337033,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.11404266208410263,
+        -1.2579165697097778,
+        1.2967793941497803,
+        0.4619608223438263,
+        0.9824768900871277,
+        -2.2592673301696777
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 142,
+      "t_s": 2.84,
+      "goal_error_cm": 8.7470181286335,
+      "finger_axis_tilt_from_horizontal_deg": 21.377109469374226,
+      "target_bottom_gap_cm": -0.00013113021850585938,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1151745468378067,
+        -1.2556582689285278,
+        1.292773723602295,
+        0.46658965945243835,
+        0.979898989200592,
+        -2.261852741241455
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 144,
+      "t_s": 2.88,
+      "goal_error_cm": 8.74655544757843,
+      "finger_axis_tilt_from_horizontal_deg": 21.471289472783813,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.11628411710262299,
+        -1.2534393072128296,
+        1.288947343826294,
+        0.4712219834327698,
+        0.9773571491241455,
+        -2.2646772861480713
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 146,
+      "t_s": 2.92,
+      "goal_error_cm": 8.745688945055008,
+      "finger_axis_tilt_from_horizontal_deg": 21.56672753373398,
+      "target_bottom_gap_cm": -0.0002384185791015625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.11739948391914368,
+        -1.2513569593429565,
+        1.2851402759552002,
+        0.47599130868911743,
+        0.9748929738998413,
+        -2.267319440841675
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 148,
+      "t_s": 2.96,
+      "goal_error_cm": 8.746061474084854,
+      "finger_axis_tilt_from_horizontal_deg": 21.66297809320554,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.11808943748474121,
+        -1.2487553358078003,
+        1.280853509902954,
+        0.4806647300720215,
+        0.9726610779762268,
+        -2.2700071334838867
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 150,
+      "t_s": 3.0,
+      "goal_error_cm": 8.746461570262909,
+      "finger_axis_tilt_from_horizontal_deg": 21.812670285871224,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.11834483593702316,
+        -1.2433727979660034,
+        1.2742027044296265,
+        0.48658740520477295,
+        0.9692678451538086,
+        -2.273697853088379
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 152,
+      "t_s": 3.04,
+      "goal_error_cm": 8.74606966972351,
+      "finger_axis_tilt_from_horizontal_deg": 21.955467688932785,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1195446029305458,
+        -1.240527629852295,
+        1.2700785398483276,
+        0.49239489436149597,
+        0.9659609794616699,
+        -2.2761387825012207
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 154,
+      "t_s": 3.08,
+      "goal_error_cm": 8.746524155139923,
+      "finger_axis_tilt_from_horizontal_deg": 22.008767504992285,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.12095469236373901,
+        -1.2396273612976074,
+        1.268262505531311,
+        0.49562326073646545,
+        0.9631866216659546,
+        -2.278261184692383
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 156,
+      "t_s": 3.12,
+      "goal_error_cm": 8.746223151683807,
+      "finger_axis_tilt_from_horizontal_deg": 22.02808707369687,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.12218061089515686,
+        -1.2386068105697632,
+        1.2658644914627075,
+        0.4985215663909912,
+        0.9604716300964355,
+        -2.280860424041748
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 158,
+      "t_s": 3.16,
+      "goal_error_cm": 8.74653235077858,
+      "finger_axis_tilt_from_horizontal_deg": 22.037732188175617,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.12382658571004868,
+        -1.2376607656478882,
+        1.2636901140213013,
+        0.501327395439148,
+        0.9571619629859924,
+        -2.282927989959717
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 160,
+      "t_s": 3.2,
+      "goal_error_cm": 8.745979517698288,
+      "finger_axis_tilt_from_horizontal_deg": 21.98238486296896,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.125515878200531,
+        -1.2369474172592163,
+        1.2625151872634888,
+        0.5019775032997131,
+        0.9536752104759216,
+        -2.2844598293304443
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 162,
+      "t_s": 3.24,
+      "goal_error_cm": 8.745916932821274,
+      "finger_axis_tilt_from_horizontal_deg": 22.081270489853587,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.12768475711345673,
+        -1.2354447841644287,
+        1.259360671043396,
+        0.5070859789848328,
+        0.9508622884750366,
+        -2.2856876850128174
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 164,
+      "t_s": 3.2800000000000002,
+      "goal_error_cm": 8.7467722594738,
+      "finger_axis_tilt_from_horizontal_deg": 22.191144158374666,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.12887202203273773,
+        -1.2336907386779785,
+        1.2563220262527466,
+        0.5117204785346985,
+        0.9489021897315979,
+        -2.287409782409668
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 166,
+      "t_s": 3.3200000000000003,
+      "goal_error_cm": 8.745568990707397,
+      "finger_axis_tilt_from_horizontal_deg": 22.261503020827654,
+      "target_bottom_gap_cm": -0.0002503395080566406,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.12964895367622375,
+        -1.2321420907974243,
+        1.2536669969558716,
+        0.5151326060295105,
+        0.9472861886024475,
+        -2.2889373302459717
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 168,
+      "t_s": 3.36,
+      "goal_error_cm": 8.745662868022919,
+      "finger_axis_tilt_from_horizontal_deg": 22.23524643760381,
+      "target_bottom_gap_cm": -0.00026226043701171875,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13082143664360046,
+        -1.2304226160049438,
+        1.2515703439712524,
+        0.5165324211120605,
+        0.9434638023376465,
+        -2.2923049926757812
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 170,
+      "t_s": 3.4,
+      "goal_error_cm": 8.746325969696045,
+      "finger_axis_tilt_from_horizontal_deg": 22.16061765354986,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13219548761844635,
+        -1.2301517724990845,
+        1.253471851348877,
+        0.5145671367645264,
+        0.9391643404960632,
+        -2.291985273361206
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 172,
+      "t_s": 3.44,
+      "goal_error_cm": 8.746161311864853,
+      "finger_axis_tilt_from_horizontal_deg": 22.19285000286273,
+      "target_bottom_gap_cm": 2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13286341726779938,
+        -1.2288709878921509,
+        1.2516587972640991,
+        0.5166739225387573,
+        0.9371752142906189,
+        -2.295762777328491
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 174,
+      "t_s": 3.48,
+      "goal_error_cm": 8.7459035217762,
+      "finger_axis_tilt_from_horizontal_deg": 22.293210462215924,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13358475267887115,
+        -1.2268682718276978,
+        1.2475541830062866,
+        0.5218256711959839,
+        0.9355320930480957,
+        -2.297903537750244
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 176,
+      "t_s": 3.52,
+      "goal_error_cm": 8.746722340583801,
+      "finger_axis_tilt_from_horizontal_deg": 22.386484960897388,
+      "target_bottom_gap_cm": -7.152557373046875e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13446322083473206,
+        -1.2250334024429321,
+        1.2445470094680786,
+        0.5258459448814392,
+        0.9339664578437805,
+        -2.300830602645874
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 178,
+      "t_s": 3.56,
+      "goal_error_cm": 8.745122700929642,
+      "finger_axis_tilt_from_horizontal_deg": 22.551177498323355,
+      "target_bottom_gap_cm": -0.0002384185791015625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13510672748088837,
+        -1.22299325466156,
+        1.2396966218948364,
+        0.5327339172363281,
+        0.9333414435386658,
+        -2.3044838905334473
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 180,
+      "t_s": 3.6,
+      "goal_error_cm": 8.74617025256157,
+      "finger_axis_tilt_from_horizontal_deg": 22.69335524349163,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13543274998664856,
+        -1.2211329936981201,
+        1.2355691194534302,
+        0.5384387969970703,
+        0.9329684376716614,
+        -2.3080389499664307
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 182,
+      "t_s": 3.64,
+      "goal_error_cm": 8.74638557434082,
+      "finger_axis_tilt_from_horizontal_deg": 22.78188333691152,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13589228689670563,
+        -1.2193400859832764,
+        1.2326620817184448,
+        0.5420624613761902,
+        0.9319705367088318,
+        -2.3103649616241455
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 184,
+      "t_s": 3.68,
+      "goal_error_cm": 8.745620399713516,
+      "finger_axis_tilt_from_horizontal_deg": 22.851509760500775,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13659626245498657,
+        -1.217682123184204,
+        1.2303885221481323,
+        0.5451316237449646,
+        0.9301967024803162,
+        -2.3121252059936523
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 186,
+      "t_s": 3.72,
+      "goal_error_cm": 8.745095133781433,
+      "finger_axis_tilt_from_horizontal_deg": 22.88094011466225,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13717813789844513,
+        -1.216533899307251,
+        1.2282387018203735,
+        0.5475978255271912,
+        0.9285603761672974,
+        -2.313102960586548
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 188,
+      "t_s": 3.7600000000000002,
+      "goal_error_cm": 8.746200799942017,
+      "finger_axis_tilt_from_horizontal_deg": 22.887619863922602,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.13813292980194092,
+        -1.215620756149292,
+        1.2260056734085083,
+        0.550122082233429,
+        0.9263246059417725,
+        -2.315051794052124
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 190,
+      "t_s": 3.8000000000000003,
+      "goal_error_cm": 8.74587967991829,
+      "finger_axis_tilt_from_horizontal_deg": 22.847073799923535,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1397443264722824,
+        -1.2147319316864014,
+        1.2239738702774048,
+        0.5522387027740479,
+        0.9222844243049622,
+        -2.317305564880371
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 192,
+      "t_s": 3.84,
+      "goal_error_cm": 8.745107054710388,
+      "finger_axis_tilt_from_horizontal_deg": 22.78240931513387,
+      "target_bottom_gap_cm": -0.00017881393432617188,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14043661952018738,
+        -1.2137798070907593,
+        1.2230350971221924,
+        0.5521489977836609,
+        0.9192361235618591,
+        -2.3193788528442383
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 194,
+      "t_s": 3.88,
+      "goal_error_cm": 8.74585211277008,
+      "finger_axis_tilt_from_horizontal_deg": 22.705969255053823,
+      "target_bottom_gap_cm": 3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1408468782901764,
+        -1.2131078243255615,
+        1.2223598957061768,
+        0.5515486598014832,
+        0.9166933298110962,
+        -2.3213672637939453
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 196,
+      "t_s": 3.92,
+      "goal_error_cm": 8.744864165782928,
+      "finger_axis_tilt_from_horizontal_deg": 22.70540840198139,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1414017379283905,
+        -1.2125601768493652,
+        1.2209827899932861,
+        0.5530989170074463,
+        0.9150799512863159,
+        -2.324716806411743
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 198,
+      "t_s": 3.96,
+      "goal_error_cm": 8.744680136442184,
+      "finger_axis_tilt_from_horizontal_deg": 22.78064803687752,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1420677900314331,
+        -1.2128490209579468,
+        1.2199352979660034,
+        0.5564950108528137,
+        0.9144600629806519,
+        -2.3273115158081055
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 200,
+      "t_s": 4.0,
+      "goal_error_cm": 8.744672685861588,
+      "finger_axis_tilt_from_horizontal_deg": 22.837086932870072,
+      "target_bottom_gap_cm": -7.152557373046875e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14254233241081238,
+        -1.212145209312439,
+        1.2186458110809326,
+        0.5587945580482483,
+        0.9135793447494507,
+        -2.3312485218048096
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 202,
+      "t_s": 4.04,
+      "goal_error_cm": 8.744817972183228,
+      "finger_axis_tilt_from_horizontal_deg": 22.865676527054816,
+      "target_bottom_gap_cm": -0.00013113021850585938,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1429552584886551,
+        -1.2108100652694702,
+        1.2172719240188599,
+        0.5601601600646973,
+        0.9122093915939331,
+        -2.3338124752044678
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 204,
+      "t_s": 4.08,
+      "goal_error_cm": 8.744586259126663,
+      "finger_axis_tilt_from_horizontal_deg": 22.904548681099342,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1434944123029709,
+        -1.2088731527328491,
+        1.2142488956451416,
+        0.5629366636276245,
+        0.910611093044281,
+        -2.3367581367492676
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 206,
+      "t_s": 4.12,
+      "goal_error_cm": 8.744919300079346,
+      "finger_axis_tilt_from_horizontal_deg": 22.96543983828479,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14416095614433289,
+        -1.2067216634750366,
+        1.2101786136627197,
+        0.5673143863677979,
+        0.9085912704467773,
+        -2.33925461769104
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 208,
+      "t_s": 4.16,
+      "goal_error_cm": 8.744680881500244,
+      "finger_axis_tilt_from_horizontal_deg": 22.995050768873337,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1457173079252243,
+        -1.2054246664047241,
+        1.2074390649795532,
+        0.5710394978523254,
+        0.9054625630378723,
+        -2.34224534034729
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 210,
+      "t_s": 4.2,
+      "goal_error_cm": 8.745060861110687,
+      "finger_axis_tilt_from_horizontal_deg": 23.001047935106833,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14664489030838013,
+        -1.2043298482894897,
+        1.206077218055725,
+        0.5726326107978821,
+        0.9031866788864136,
+        -2.3431060314178467
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 212,
+      "t_s": 4.24,
+      "goal_error_cm": 8.744680881500244,
+      "finger_axis_tilt_from_horizontal_deg": 23.05540373349658,
+      "target_bottom_gap_cm": 3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1473129242658615,
+        -1.2046350240707397,
+        1.205946445465088,
+        0.5747308731079102,
+        0.9025259017944336,
+        -2.3436458110809326
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 214,
+      "t_s": 4.28,
+      "goal_error_cm": 8.744766563177109,
+      "finger_axis_tilt_from_horizontal_deg": 23.16093293490178,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14654609560966492,
+        -1.2043683528900146,
+        1.2049951553344727,
+        0.576909601688385,
+        0.9045188426971436,
+        -2.3444485664367676
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 216,
+      "t_s": 4.32,
+      "goal_error_cm": 8.74442607164383,
+      "finger_axis_tilt_from_horizontal_deg": 23.305364427544188,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1462196260690689,
+        -1.2016218900680542,
+        1.1995325088500977,
+        0.5830426812171936,
+        0.904564380645752,
+        -2.347851514816284
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 218,
+      "t_s": 4.36,
+      "goal_error_cm": 8.745833486318588,
+      "finger_axis_tilt_from_horizontal_deg": 23.395627935425694,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14639396965503693,
+        -1.1998900175094604,
+        1.1964081525802612,
+        0.5869971513748169,
+        0.9038330912590027,
+        -2.349365472793579
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 220,
+      "t_s": 4.4,
+      "goal_error_cm": 8.74585285782814,
+      "finger_axis_tilt_from_horizontal_deg": 23.429832234536555,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14661838114261627,
+        -1.198731780052185,
+        1.1952370405197144,
+        0.5882590413093567,
+        0.9030231237411499,
+        -2.3505218029022217
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 222,
+      "t_s": 4.44,
+      "goal_error_cm": 8.745233714580536,
+      "finger_axis_tilt_from_horizontal_deg": 23.44605920391953,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1469314694404602,
+        -1.1980117559432983,
+        1.1944963932037354,
+        0.5890837907791138,
+        0.9022296071052551,
+        -2.351388931274414
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 224,
+      "t_s": 4.48,
+      "goal_error_cm": 8.745155483484268,
+      "finger_axis_tilt_from_horizontal_deg": 23.46536517513486,
+      "target_bottom_gap_cm": -0.00013113021850585938,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1468331217765808,
+        -1.196478247642517,
+        1.1930925846099854,
+        0.5895816087722778,
+        0.9019404053688049,
+        -2.3514368534088135
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 226,
+      "t_s": 4.5200000000000005,
+      "goal_error_cm": 8.744363486766815,
+      "finger_axis_tilt_from_horizontal_deg": 23.486520852741712,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14735735952854156,
+        -1.1958564519882202,
+        1.1938934326171875,
+        0.5892027616500854,
+        0.9009818434715271,
+        -2.35137677192688
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 228,
+      "t_s": 4.5600000000000005,
+      "goal_error_cm": 8.745042234659195,
+      "finger_axis_tilt_from_horizontal_deg": 23.467254601840914,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14875681698322296,
+        -1.1961082220077515,
+        1.1938056945800781,
+        0.589937150478363,
+        0.8994618058204651,
+        -2.3496665954589844
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 230,
+      "t_s": 4.6000000000000005,
+      "goal_error_cm": 8.745088428258896,
+      "finger_axis_tilt_from_horizontal_deg": 23.45735356176822,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.14988107979297638,
+        -1.19597589969635,
+        1.192507266998291,
+        0.5916374921798706,
+        0.8981115818023682,
+        -2.3480634689331055
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 232,
+      "t_s": 4.64,
+      "goal_error_cm": 8.743198215961456,
+      "finger_axis_tilt_from_horizontal_deg": 23.43625466764806,
+      "target_bottom_gap_cm": -0.0002384185791015625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15021978318691254,
+        -1.1956521272659302,
+        1.1919121742248535,
+        0.5918827652931213,
+        0.8972755670547485,
+        -2.346560478210449
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 234,
+      "t_s": 4.68,
+      "goal_error_cm": 8.745080977678299,
+      "finger_axis_tilt_from_horizontal_deg": 23.43342399437286,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15142612159252167,
+        -1.195268154144287,
+        1.1923032999038696,
+        0.5920695066452026,
+        0.8954627513885498,
+        -2.3452463150024414
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 236,
+      "t_s": 4.72,
+      "goal_error_cm": 8.743834495544434,
+      "finger_axis_tilt_from_horizontal_deg": 23.41042539188757,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15204884111881256,
+        -1.194847822189331,
+        1.1926223039627075,
+        0.5917040705680847,
+        0.893808901309967,
+        -2.344139814376831
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 238,
+      "t_s": 4.76,
+      "goal_error_cm": 8.74379500746727,
+      "finger_axis_tilt_from_horizontal_deg": 23.38562063455437,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1522570699453354,
+        -1.19456946849823,
+        1.1922904253005981,
+        0.5916576981544495,
+        0.8929243087768555,
+        -2.34324049949646
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 240,
+      "t_s": 4.8,
+      "goal_error_cm": 8.743269741535187,
+      "finger_axis_tilt_from_horizontal_deg": 23.377801735861947,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1523086428642273,
+        -1.1957672834396362,
+        1.1947588920593262,
+        0.5900388956069946,
+        0.8932851552963257,
+        -2.341123104095459
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 242,
+      "t_s": 4.84,
+      "goal_error_cm": 8.743990957736969,
+      "finger_axis_tilt_from_horizontal_deg": 23.418599774877556,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15272800624370575,
+        -1.1954773664474487,
+        1.1956591606140137,
+        0.5898252129554749,
+        0.8933789134025574,
+        -2.340132713317871
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 244,
+      "t_s": 4.88,
+      "goal_error_cm": 8.743850141763687,
+      "finger_axis_tilt_from_horizontal_deg": 23.48371702777475,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1532486081123352,
+        -1.1948403120040894,
+        1.1950912475585938,
+        0.591293454170227,
+        0.8933987617492676,
+        -2.342907428741455
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 246,
+      "t_s": 4.92,
+      "goal_error_cm": 8.743944019079208,
+      "finger_axis_tilt_from_horizontal_deg": 23.486390527550903,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15486790239810944,
+        -1.1949204206466675,
+        1.1935534477233887,
+        0.5942189693450928,
+        0.8910830616950989,
+        -2.3457190990448
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 248,
+      "t_s": 4.96,
+      "goal_error_cm": 8.74512493610382,
+      "finger_axis_tilt_from_horizontal_deg": 23.423666917808482,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15579210221767426,
+        -1.1966981887817383,
+        1.1958746910095215,
+        0.5926455855369568,
+        0.8902227878570557,
+        -2.343677282333374
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 250,
+      "t_s": 5.0,
+      "goal_error_cm": 8.7444506585598,
+      "finger_axis_tilt_from_horizontal_deg": 23.351189682781,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15576447546482086,
+        -1.1970683336257935,
+        1.1970964670181274,
+        0.5903047323226929,
+        0.8896998763084412,
+        -2.3431241512298584
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 252,
+      "t_s": 5.04,
+      "goal_error_cm": 8.744270354509354,
+      "finger_axis_tilt_from_horizontal_deg": 23.381795771844203,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15618528425693512,
+        -1.1948800086975098,
+        1.1922802925109863,
+        0.5943438410758972,
+        0.8884904980659485,
+        -2.344423294067383
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 254,
+      "t_s": 5.08,
+      "goal_error_cm": 8.74447450041771,
+      "finger_axis_tilt_from_horizontal_deg": 23.42325751969111,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1562257707118988,
+        -1.1936869621276855,
+        1.1894574165344238,
+        0.5973030924797058,
+        0.8879409432411194,
+        -2.345048189163208
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 256,
+      "t_s": 5.12,
+      "goal_error_cm": 8.744882047176361,
+      "finger_axis_tilt_from_horizontal_deg": 23.343170098149184,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15616628527641296,
+        -1.1936261653900146,
+        1.1910290718078613,
+        0.5944651961326599,
+        0.8865169882774353,
+        -2.345884084701538
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 258,
+      "t_s": 5.16,
+      "goal_error_cm": 8.745599538087845,
+      "finger_axis_tilt_from_horizontal_deg": 23.474146119454257,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1574319303035736,
+        -1.1944670677185059,
+        1.1903077363967896,
+        0.5997363924980164,
+        0.8856277465820312,
+        -2.3488504886627197
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 260,
+      "t_s": 5.2,
+      "goal_error_cm": 8.744360506534576,
+      "finger_axis_tilt_from_horizontal_deg": 23.572254368326877,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1573219895362854,
+        -1.1935460567474365,
+        1.1888805627822876,
+        0.6026031374931335,
+        0.8857030868530273,
+        -2.350735664367676
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 262,
+      "t_s": 5.24,
+      "goal_error_cm": 8.745356649160385,
+      "finger_axis_tilt_from_horizontal_deg": 23.572705215773453,
+      "target_bottom_gap_cm": -7.152557373046875e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15765982866287231,
+        -1.1936594247817993,
+        1.1893908977508545,
+        0.6024700403213501,
+        0.8852161765098572,
+        -2.352095365524292
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 264,
+      "t_s": 5.28,
+      "goal_error_cm": 8.744223415851593,
+      "finger_axis_tilt_from_horizontal_deg": 23.580502140671417,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15764008462429047,
+        -1.193113923072815,
+        1.188313603401184,
+        0.6032432913780212,
+        0.8850710391998291,
+        -2.3537485599517822
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 266,
+      "t_s": 5.32,
+      "goal_error_cm": 8.744149655103683,
+      "finger_axis_tilt_from_horizontal_deg": 23.702824602305572,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15756835043430328,
+        -1.1916241645812988,
+        1.1856117248535156,
+        0.6072693467140198,
+        0.8854077458381653,
+        -2.3560073375701904
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 268,
+      "t_s": 5.36,
+      "goal_error_cm": 8.744599670171738,
+      "finger_axis_tilt_from_horizontal_deg": 23.75540752365174,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1572505235671997,
+        -1.1903462409973145,
+        1.184267520904541,
+        0.6086580753326416,
+        0.8853315711021423,
+        -2.3578288555145264
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 270,
+      "t_s": 5.4,
+      "goal_error_cm": 8.743545413017273,
+      "finger_axis_tilt_from_horizontal_deg": 23.74195340820089,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.157014861702919,
+        -1.1896519660949707,
+        1.1836333274841309,
+        0.6085534691810608,
+        0.8848004341125488,
+        -2.358520269393921
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 272,
+      "t_s": 5.44,
+      "goal_error_cm": 8.743341267108917,
+      "finger_axis_tilt_from_horizontal_deg": 23.69321905231129,
+      "target_bottom_gap_cm": -0.0002503395080566406,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15713143348693848,
+        -1.1897740364074707,
+        1.183495283126831,
+        0.6080996990203857,
+        0.8839335441589355,
+        -2.3584561347961426
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 274,
+      "t_s": 5.48,
+      "goal_error_cm": 8.743353188037872,
+      "finger_axis_tilt_from_horizontal_deg": 23.6771927274118,
+      "target_bottom_gap_cm": -0.0002503395080566406,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15683014690876007,
+        -1.1876378059387207,
+        1.1813719272613525,
+        0.6083863973617554,
+        0.8827107548713684,
+        -2.3590123653411865
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 276,
+      "t_s": 5.5200000000000005,
+      "goal_error_cm": 8.743942528963089,
+      "finger_axis_tilt_from_horizontal_deg": 23.653088883044592,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15682268142700195,
+        -1.186596393585205,
+        1.1809841394424438,
+        0.6078606247901917,
+        0.8814802765846252,
+        -2.3584353923797607
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 278,
+      "t_s": 5.5600000000000005,
+      "goal_error_cm": 8.74345600605011,
+      "finger_axis_tilt_from_horizontal_deg": 23.619115391655352,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15640906989574432,
+        -1.183856725692749,
+        1.179896354675293,
+        0.6063844561576843,
+        0.8796519637107849,
+        -2.3604648113250732
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 280,
+      "t_s": 5.6000000000000005,
+      "goal_error_cm": 8.745138347148895,
+      "finger_axis_tilt_from_horizontal_deg": 23.692240075546035,
+      "target_bottom_gap_cm": -0.00022649765014648438,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15756012499332428,
+        -1.1835591793060303,
+        1.1791636943817139,
+        0.6090648174285889,
+        0.8788440823554993,
+        -2.3637447357177734
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 282,
+      "t_s": 5.64,
+      "goal_error_cm": 8.74541625380516,
+      "finger_axis_tilt_from_horizontal_deg": 23.860232014448158,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15939903259277344,
+        -1.1833816766738892,
+        1.178088903427124,
+        0.6144189834594727,
+        0.8784024715423584,
+        -2.365859031677246
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 284,
+      "t_s": 5.68,
+      "goal_error_cm": 8.744491636753082,
+      "finger_axis_tilt_from_horizontal_deg": 23.903851572657043,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1601569950580597,
+        -1.1828097105026245,
+        1.178043007850647,
+        0.6157061457633972,
+        0.8772175312042236,
+        -2.3658246994018555
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 286,
+      "t_s": 5.72,
+      "goal_error_cm": 8.744993805885315,
+      "finger_axis_tilt_from_horizontal_deg": 23.832429832469398,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16029837727546692,
+        -1.1827410459518433,
+        1.178165078163147,
+        0.6145250201225281,
+        0.8759295344352722,
+        -2.3639471530914307
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 288,
+      "t_s": 5.76,
+      "goal_error_cm": 8.744209259748459,
+      "finger_axis_tilt_from_horizontal_deg": 23.74025775100812,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16014458239078522,
+        -1.1828672885894775,
+        1.177829623222351,
+        0.6132386326789856,
+        0.875030517578125,
+        -2.36183500289917
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 290,
+      "t_s": 5.8,
+      "goal_error_cm": 8.744005113840103,
+      "finger_axis_tilt_from_horizontal_deg": 23.669281910953416,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1598932445049286,
+        -1.1830313205718994,
+        1.1772454977035522,
+        0.6124759316444397,
+        0.8746010065078735,
+        -2.3605566024780273
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 292,
+      "t_s": 5.84,
+      "goal_error_cm": 8.7433822453022,
+      "finger_axis_tilt_from_horizontal_deg": 23.600349593820074,
+      "target_bottom_gap_cm": -0.00017881393432617188,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16024018824100494,
+        -1.1852977275848389,
+        1.1784999370574951,
+        0.6116198897361755,
+        0.8748325109481812,
+        -2.359757900238037
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 294,
+      "t_s": 5.88,
+      "goal_error_cm": 8.744315057992935,
+      "finger_axis_tilt_from_horizontal_deg": 23.523128715866005,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16026359796524048,
+        -1.1864688396453857,
+        1.1793349981307983,
+        0.6099086403846741,
+        0.8750039935112,
+        -2.3593499660491943
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 296,
+      "t_s": 5.92,
+      "goal_error_cm": 8.744131028652191,
+      "finger_axis_tilt_from_horizontal_deg": 23.469870059800876,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15969036519527435,
+        -1.1857478618621826,
+        1.1792396306991577,
+        0.6078171730041504,
+        0.8752291798591614,
+        -2.3587286472320557
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 298,
+      "t_s": 5.96,
+      "goal_error_cm": 8.745021373033524,
+      "finger_axis_tilt_from_horizontal_deg": 23.396115389730383,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.15942169725894928,
+        -1.1847178936004639,
+        1.179197907447815,
+        0.6056889295578003,
+        0.8739704489707947,
+        -2.3596646785736084
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 300,
+      "t_s": 6.0,
+      "goal_error_cm": 8.744072169065475,
+      "finger_axis_tilt_from_horizontal_deg": 23.198209084051204,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1600797027349472,
+        -1.1841685771942139,
+        1.1804262399673462,
+        0.6015535593032837,
+        0.8695924282073975,
+        -2.356942653656006
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 302,
+      "t_s": 6.04,
+      "goal_error_cm": 8.74408408999443,
+      "finger_axis_tilt_from_horizontal_deg": 22.983025704199136,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1602574586868286,
+        -1.1843639612197876,
+        1.1821231842041016,
+        0.5966776609420776,
+        0.8661543130874634,
+        -2.3546669483184814
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 304,
+      "t_s": 6.08,
+      "goal_error_cm": 8.743734657764435,
+      "finger_axis_tilt_from_horizontal_deg": 22.887345550321793,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16029049456119537,
+        -1.1847034692764282,
+        1.1824841499328613,
+        0.5950335264205933,
+        0.8648117780685425,
+        -2.3539719581604004
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 306,
+      "t_s": 6.12,
+      "goal_error_cm": 8.744456619024277,
+      "finger_axis_tilt_from_horizontal_deg": 22.788106307800213,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1609044224023819,
+        -1.1856305599212646,
+        1.1836918592453003,
+        0.5927755832672119,
+        0.8638879060745239,
+        -2.353851079940796
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 308,
+      "t_s": 6.16,
+      "goal_error_cm": 8.744174242019653,
+      "finger_axis_tilt_from_horizontal_deg": 22.60481772604337,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16235528886318207,
+        -1.1862256526947021,
+        1.1859619617462158,
+        0.5888177156448364,
+        0.8598421812057495,
+        -2.3540141582489014
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 310,
+      "t_s": 6.2,
+      "goal_error_cm": 8.74369964003563,
+      "finger_axis_tilt_from_horizontal_deg": 22.586577779310613,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1633317619562149,
+        -1.1857542991638184,
+        1.1853935718536377,
+        0.5899943113327026,
+        0.8573841452598572,
+        -2.3504345417022705
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 312,
+      "t_s": 6.24,
+      "goal_error_cm": 8.743123710155487,
+      "finger_axis_tilt_from_horizontal_deg": 22.71764218409034,
+      "target_bottom_gap_cm": -0.0002741813659667969,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16277018189430237,
+        -1.185746669769287,
+        1.1844780445098877,
+        0.5937178134918213,
+        0.8582085371017456,
+        -2.352795124053955
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 314,
+      "t_s": 6.28,
+      "goal_error_cm": 8.743131905794144,
+      "finger_axis_tilt_from_horizontal_deg": 22.861581077194227,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16150318086147308,
+        -1.1867003440856934,
+        1.185145616531372,
+        0.5952853560447693,
+        0.8620606064796448,
+        -2.3569493293762207
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 316,
+      "t_s": 6.32,
+      "goal_error_cm": 8.743053674697876,
+      "finger_axis_tilt_from_horizontal_deg": 23.05464101241778,
+      "target_bottom_gap_cm": -0.00017881393432617188,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1608421504497528,
+        -1.186918020248413,
+        1.1846764087677002,
+        0.5989180207252502,
+        0.8651562929153442,
+        -2.3627350330352783
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 318,
+      "t_s": 6.36,
+      "goal_error_cm": 8.74398648738861,
+      "finger_axis_tilt_from_horizontal_deg": 23.16357766132822,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16031938791275024,
+        -1.18607497215271,
+        1.1833025217056274,
+        0.6011864542961121,
+        0.8667453527450562,
+        -2.3666489124298096
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 320,
+      "t_s": 6.4,
+      "goal_error_cm": 8.743865042924881,
+      "finger_axis_tilt_from_horizontal_deg": 23.19607268769299,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16010704636573792,
+        -1.1853747367858887,
+        1.1823068857192993,
+        0.6021336913108826,
+        0.8669685125350952,
+        -2.3685312271118164
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 322,
+      "t_s": 6.44,
+      "goal_error_cm": 8.742865175008774,
+      "finger_axis_tilt_from_horizontal_deg": 23.24456800938462,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16008786857128143,
+        -1.1847338676452637,
+        1.1804466247558594,
+        0.6043963432312012,
+        0.8672428131103516,
+        -2.369757652282715
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 324,
+      "t_s": 6.48,
+      "goal_error_cm": 8.743681013584137,
+      "finger_axis_tilt_from_horizontal_deg": 23.39917969509887,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16065329313278198,
+        -1.1835665702819824,
+        1.1760164499282837,
+        0.6110666990280151,
+        0.8680264949798584,
+        -2.3723654747009277
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 326,
+      "t_s": 6.5200000000000005,
+      "goal_error_cm": 8.744430541992188,
+      "finger_axis_tilt_from_horizontal_deg": 23.444583265745326,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16105656325817108,
+        -1.1830559968948364,
+        1.1749635934829712,
+        0.6126564145088196,
+        0.8681632280349731,
+        -2.3736820220947266
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 328,
+      "t_s": 6.5600000000000005,
+      "goal_error_cm": 8.744179457426071,
+      "finger_axis_tilt_from_horizontal_deg": 23.319298333974942,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1624108999967575,
+        -1.1850796937942505,
+        1.1805170774459839,
+        0.6068668961524963,
+        0.8667005896568298,
+        -2.371462106704712
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 330,
+      "t_s": 6.6000000000000005,
+      "goal_error_cm": 8.743607252836227,
+      "finger_axis_tilt_from_horizontal_deg": 23.179352385097655,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1632048338651657,
+        -1.1849851608276367,
+        1.1821109056472778,
+        0.6034985780715942,
+        0.8636125326156616,
+        -2.370138645172119
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 332,
+      "t_s": 6.640000000000001,
+      "goal_error_cm": 8.743465691804886,
+      "finger_axis_tilt_from_horizontal_deg": 23.07450471811954,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16361579298973083,
+        -1.1848102807998657,
+        1.182244062423706,
+        0.6020293235778809,
+        0.8612443804740906,
+        -2.366316795349121
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 334,
+      "t_s": 6.68,
+      "goal_error_cm": 8.742932975292206,
+      "finger_axis_tilt_from_horizontal_deg": 23.05343105986323,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16398778557777405,
+        -1.1846729516983032,
+        1.1821181774139404,
+        0.601895809173584,
+        0.860659122467041,
+        -2.3635144233703613
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 336,
+      "t_s": 6.72,
+      "goal_error_cm": 8.744282275438309,
+      "finger_axis_tilt_from_horizontal_deg": 23.121194033083654,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16423161327838898,
+        -1.1840788125991821,
+        1.1815831661224365,
+        0.6030925512313843,
+        0.8613660931587219,
+        -2.3658535480499268
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 338,
+      "t_s": 6.76,
+      "goal_error_cm": 8.742980659008026,
+      "finger_axis_tilt_from_horizontal_deg": 23.225911019661005,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1648067981004715,
+        -1.1831690073013306,
+        1.1807000637054443,
+        0.6051292419433594,
+        0.8622941374778748,
+        -2.3683922290802
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 340,
+      "t_s": 6.8,
+      "goal_error_cm": 8.743216097354889,
+      "finger_axis_tilt_from_horizontal_deg": 23.338749490647988,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1653420627117157,
+        -1.183111548423767,
+        1.1796001195907593,
+        0.6084532737731934,
+        0.8631423115730286,
+        -2.3725321292877197
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 342,
+      "t_s": 6.84,
+      "goal_error_cm": 8.742866665124893,
+      "finger_axis_tilt_from_horizontal_deg": 23.45153502278659,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16554974019527435,
+        -1.1829744577407837,
+        1.1778419017791748,
+        0.612366259098053,
+        0.8640987873077393,
+        -2.3731563091278076
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 344,
+      "t_s": 6.88,
+      "goal_error_cm": 8.743129670619965,
+      "finger_axis_tilt_from_horizontal_deg": 23.469047255338165,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16515423357486725,
+        -1.182482361793518,
+        1.1770641803741455,
+        0.612902045249939,
+        0.8644275665283203,
+        -2.3730616569519043
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 346,
+      "t_s": 6.92,
+      "goal_error_cm": 8.742506057024002,
+      "finger_axis_tilt_from_horizontal_deg": 23.44700470639585,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16477744281291962,
+        -1.1820703744888306,
+        1.1765720844268799,
+        0.6125207543373108,
+        0.8642666339874268,
+        -2.372748374938965
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 348,
+      "t_s": 6.96,
+      "goal_error_cm": 8.74217301607132,
+      "finger_axis_tilt_from_horizontal_deg": 23.423823233787623,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16443876922130585,
+        -1.1817041635513306,
+        1.175903081893921,
+        0.6123309135437012,
+        0.8641024231910706,
+        -2.3726041316986084
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 350,
+      "t_s": 7.0,
+      "goal_error_cm": 8.74226689338684,
+      "finger_axis_tilt_from_horizontal_deg": 23.462969458191136,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1648058444261551,
+        -1.1811352968215942,
+        1.175370693206787,
+        0.6130998730659485,
+        0.8644154667854309,
+        -2.372982978820801
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 352,
+      "t_s": 7.04,
+      "goal_error_cm": 8.74212235212326,
+      "finger_axis_tilt_from_horizontal_deg": 23.505212681330956,
+      "target_bottom_gap_cm": -0.00017881393432617188,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16466593742370605,
+        -1.1805325746536255,
+        1.1745009422302246,
+        0.6140678524971008,
+        0.8649429082870483,
+        -2.375558376312256
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 354,
+      "t_s": 7.08,
+      "goal_error_cm": 8.743522316217422,
+      "finger_axis_tilt_from_horizontal_deg": 23.552124302769702,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16424067318439484,
+        -1.1777783632278442,
+        1.1695215702056885,
+        0.6176490783691406,
+        0.8646034002304077,
+        -2.377978801727295
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 356,
+      "t_s": 7.12,
+      "goal_error_cm": 8.743898570537567,
+      "finger_axis_tilt_from_horizontal_deg": 23.634252981455422,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16367414593696594,
+        -1.1760084629058838,
+        1.166424036026001,
+        0.6209641695022583,
+        0.8647064566612244,
+        -2.3804829120635986
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 358,
+      "t_s": 7.16,
+      "goal_error_cm": 8.74270647764206,
+      "finger_axis_tilt_from_horizontal_deg": 23.708441687121326,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1632823795080185,
+        -1.1770238876342773,
+        1.1676706075668335,
+        0.6216922402381897,
+        0.8662028312683105,
+        -2.381234645843506
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 360,
+      "t_s": 7.2,
+      "goal_error_cm": 8.742447942495346,
+      "finger_axis_tilt_from_horizontal_deg": 23.726801469631816,
+      "target_bottom_gap_cm": -0.00020265579223632812,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16273091733455658,
+        -1.177210807800293,
+        1.1680737733840942,
+        0.6212555766105652,
+        0.8672773838043213,
+        -2.3823928833007812
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 362,
+      "t_s": 7.24,
+      "goal_error_cm": 8.742494881153107,
+      "finger_axis_tilt_from_horizontal_deg": 23.722750307960826,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16328170895576477,
+        -1.1776596307754517,
+        1.1679021120071411,
+        0.6222277283668518,
+        0.8664854168891907,
+        -2.383864641189575
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 364,
+      "t_s": 7.28,
+      "goal_error_cm": 8.742290735244751,
+      "finger_axis_tilt_from_horizontal_deg": 23.866302166724275,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16636471450328827,
+        -1.1795860528945923,
+        1.1676883697509766,
+        0.6293525099754333,
+        0.864342212677002,
+        -2.385451316833496
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 366,
+      "t_s": 7.32,
+      "goal_error_cm": 8.743106573820114,
+      "finger_axis_tilt_from_horizontal_deg": 23.960221371645247,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16710661351680756,
+        -1.1793193817138672,
+        1.168008804321289,
+        0.631712019443512,
+        0.8635293841362,
+        -2.384753465652466
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 368,
+      "t_s": 7.36,
+      "goal_error_cm": 8.744311332702637,
+      "finger_axis_tilt_from_horizontal_deg": 23.9239650738011,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16732284426689148,
+        -1.179494857788086,
+        1.1695764064788818,
+        0.6301500201225281,
+        0.8623679876327515,
+        -2.383606195449829
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 370,
+      "t_s": 7.4,
+      "goal_error_cm": 8.743024617433548,
+      "finger_axis_tilt_from_horizontal_deg": 23.84329460071527,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16748060286045074,
+        -1.1799964904785156,
+        1.170405387878418,
+        0.6282335519790649,
+        0.861630916595459,
+        -2.382246971130371
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 372,
+      "t_s": 7.44,
+      "goal_error_cm": 8.74335914850235,
+      "finger_axis_tilt_from_horizontal_deg": 23.75373221276117,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16713069379329681,
+        -1.1803741455078125,
+        1.1708896160125732,
+        0.6261860132217407,
+        0.8610715866088867,
+        -2.3815419673919678
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 374,
+      "t_s": 7.48,
+      "goal_error_cm": 8.74253511428833,
+      "finger_axis_tilt_from_horizontal_deg": 23.68232205618828,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16652487218379974,
+        -1.1806869506835938,
+        1.1707370281219482,
+        0.6247564554214478,
+        0.861168384552002,
+        -2.3810698986053467
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 376,
+      "t_s": 7.5200000000000005,
+      "goal_error_cm": 8.74255895614624,
+      "finger_axis_tilt_from_horizontal_deg": 23.660998719722407,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16664275527000427,
+        -1.181401014328003,
+        1.171736478805542,
+        0.6241701245307922,
+        0.8607673645019531,
+        -2.381126642227173
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 378,
+      "t_s": 7.5600000000000005,
+      "goal_error_cm": 8.741892129182816,
+      "finger_axis_tilt_from_horizontal_deg": 23.655018294734642,
+      "target_bottom_gap_cm": -0.0002741813659667969,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16642628610134125,
+        -1.181680679321289,
+        1.1724424362182617,
+        0.6233947277069092,
+        0.8610993027687073,
+        -2.380650281906128
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 380,
+      "t_s": 7.6000000000000005,
+      "goal_error_cm": 8.742174506187439,
+      "finger_axis_tilt_from_horizontal_deg": 23.653293939940298,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1661626249551773,
+        -1.1822532415390015,
+        1.1723268032073975,
+        0.6241185665130615,
+        0.8609611392021179,
+        -2.380902051925659
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 382,
+      "t_s": 7.640000000000001,
+      "goal_error_cm": 8.742645382881165,
+      "finger_axis_tilt_from_horizontal_deg": 23.5965948931938,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16584986448287964,
+        -1.182192325592041,
+        1.1724412441253662,
+        0.62300044298172,
+        0.8601959347724915,
+        -2.3790552616119385
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 384,
+      "t_s": 7.68,
+      "goal_error_cm": 8.742668479681015,
+      "finger_axis_tilt_from_horizontal_deg": 23.53891643747528,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1654783934354782,
+        -1.1819443702697754,
+        1.1728531122207642,
+        0.6212204694747925,
+        0.8596474528312683,
+        -2.377960205078125
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 386,
+      "t_s": 7.72,
+      "goal_error_cm": 8.74377116560936,
+      "finger_axis_tilt_from_horizontal_deg": 23.44760588570222,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16607435047626495,
+        -1.182661771774292,
+        1.175717830657959,
+        0.6173232197761536,
+        0.8587527275085449,
+        -2.375965118408203
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 388,
+      "t_s": 7.76,
+      "goal_error_cm": 8.742080628871918,
+      "finger_axis_tilt_from_horizontal_deg": 23.36044665653221,
+      "target_bottom_gap_cm": -0.00026226043701171875,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16627825796604156,
+        -1.1829257011413574,
+        1.1773675680160522,
+        0.61418217420578,
+        0.8579908609390259,
+        -2.3751120567321777
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 390,
+      "t_s": 7.8,
+      "goal_error_cm": 8.742092549800873,
+      "finger_axis_tilt_from_horizontal_deg": 23.306554349187927,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1661982536315918,
+        -1.182906985282898,
+        1.1775197982788086,
+        0.6128832697868347,
+        0.8576063513755798,
+        -2.374011516571045
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 392,
+      "t_s": 7.84,
+      "goal_error_cm": 8.742853254079819,
+      "finger_axis_tilt_from_horizontal_deg": 23.274300082239964,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1658252328634262,
+        -1.1825460195541382,
+        1.1771150827407837,
+        0.612113893032074,
+        0.8575994372367859,
+        -2.3733105659484863
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 394,
+      "t_s": 7.88,
+      "goal_error_cm": 8.742692321538925,
+      "finger_axis_tilt_from_horizontal_deg": 23.275283396563193,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1655673086643219,
+        -1.182004451751709,
+        1.1765912771224976,
+        0.6120801568031311,
+        0.8576757907867432,
+        -2.373080015182495
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 396,
+      "t_s": 7.92,
+      "goal_error_cm": 8.742524683475494,
+      "finger_axis_tilt_from_horizontal_deg": 23.280846973318813,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1661330610513687,
+        -1.1834044456481934,
+        1.1779873371124268,
+        0.6121143102645874,
+        0.8578671216964722,
+        -2.372748613357544
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 398,
+      "t_s": 7.96,
+      "goal_error_cm": 8.743571490049362,
+      "finger_axis_tilt_from_horizontal_deg": 23.255183588808265,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16595059633255005,
+        -1.1836752891540527,
+        1.1784638166427612,
+        0.6109884977340698,
+        0.858303427696228,
+        -2.3723959922790527
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 400,
+      "t_s": 8.0,
+      "goal_error_cm": 8.742677420377731,
+      "finger_axis_tilt_from_horizontal_deg": 23.228989986584235,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16561263799667358,
+        -1.183427333831787,
+        1.1783605813980103,
+        0.6101049780845642,
+        0.8584131598472595,
+        -2.372127056121826
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 402,
+      "t_s": 8.040000000000001,
+      "goal_error_cm": 8.74256044626236,
+      "finger_axis_tilt_from_horizontal_deg": 23.046384972441576,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1658150553703308,
+        -1.1822121143341064,
+        1.1791877746582031,
+        0.60565185546875,
+        0.8547307252883911,
+        -2.3709371089935303
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 404,
+      "t_s": 8.08,
+      "goal_error_cm": 8.74248594045639,
+      "finger_axis_tilt_from_horizontal_deg": 22.869912945811695,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16650643944740295,
+        -1.1823036670684814,
+        1.180759072303772,
+        0.6019296646118164,
+        0.8511298894882202,
+        -2.3668265342712402
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 406,
+      "t_s": 8.120000000000001,
+      "goal_error_cm": 8.741792291402817,
+      "finger_axis_tilt_from_horizontal_deg": 22.847227592292214,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1667807251214981,
+        -1.1825257539749146,
+        1.180743932723999,
+        0.602031409740448,
+        0.8504495620727539,
+        -2.365445375442505
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 408,
+      "t_s": 8.16,
+      "goal_error_cm": 8.741787821054459,
+      "finger_axis_tilt_from_horizontal_deg": 22.888946956469553,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1664607673883438,
+        -1.1822322607040405,
+        1.1798017024993896,
+        0.6032730937004089,
+        0.8511987924575806,
+        -2.3665239810943604
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 410,
+      "t_s": 8.2,
+      "goal_error_cm": 8.741553127765656,
+      "finger_axis_tilt_from_horizontal_deg": 22.947390831862382,
+      "target_bottom_gap_cm": -0.00022649765014648438,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.166389599442482,
+        -1.1816059350967407,
+        1.1790237426757812,
+        0.6043291687965393,
+        0.8521512150764465,
+        -2.3673832416534424
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 412,
+      "t_s": 8.24,
+      "goal_error_cm": 8.742890506982803,
+      "finger_axis_tilt_from_horizontal_deg": 23.038719500381013,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16650624573230743,
+        -1.1807399988174438,
+        1.178214192390442,
+        0.6058689951896667,
+        0.8532366752624512,
+        -2.3715596199035645
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 414,
+      "t_s": 8.28,
+      "goal_error_cm": 8.742514252662659,
+      "finger_axis_tilt_from_horizontal_deg": 23.092045419069727,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1670948714017868,
+        -1.1812282800674438,
+        1.177827000617981,
+        0.6076118350028992,
+        0.8539702296257019,
+        -2.374112129211426
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 416,
+      "t_s": 8.32,
+      "goal_error_cm": 8.743251860141754,
+      "finger_axis_tilt_from_horizontal_deg": 23.108348258687187,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16703063249588013,
+        -1.181113839149475,
+        1.1770780086517334,
+        0.6082316040992737,
+        0.8546282052993774,
+        -2.375279664993286
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 418,
+      "t_s": 8.36,
+      "goal_error_cm": 8.741612732410431,
+      "finger_axis_tilt_from_horizontal_deg": 23.106705261593177,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1667393445968628,
+        -1.1807177066802979,
+        1.1763792037963867,
+        0.6083222031593323,
+        0.8548881411552429,
+        -2.3756823539733887
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 420,
+      "t_s": 8.4,
+      "goal_error_cm": 8.74311849474907,
+      "finger_axis_tilt_from_horizontal_deg": 23.088238242831846,
+      "target_bottom_gap_cm": -3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16757099330425262,
+        -1.1801843643188477,
+        1.174851894378662,
+        0.6099674701690674,
+        0.8529980778694153,
+        -2.3777310848236084
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 422,
+      "t_s": 8.44,
+      "goal_error_cm": 8.743573725223541,
+      "finger_axis_tilt_from_horizontal_deg": 23.063979539752687,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16784679889678955,
+        -1.1797380447387695,
+        1.1741080284118652,
+        0.6104234457015991,
+        0.8517406582832336,
+        -2.3776259422302246
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 424,
+      "t_s": 8.48,
+      "goal_error_cm": 8.742350339889526,
+      "finger_axis_tilt_from_horizontal_deg": 23.059670226238,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16765524446964264,
+        -1.1794099807739258,
+        1.1738653182983398,
+        0.6103273034095764,
+        0.8515729308128357,
+        -2.377896308898926
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 426,
+      "t_s": 8.52,
+      "goal_error_cm": 8.742891252040863,
+      "finger_axis_tilt_from_horizontal_deg": 23.072726645697184,
+      "target_bottom_gap_cm": -0.00010728836059570312,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1672736257314682,
+        -1.1789789199829102,
+        1.1733999252319336,
+        0.6104884743690491,
+        0.8518752455711365,
+        -2.3788156509399414
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 428,
+      "t_s": 8.56,
+      "goal_error_cm": 8.742178231477737,
+      "finger_axis_tilt_from_horizontal_deg": 23.09993484045306,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16687408089637756,
+        -1.1785707473754883,
+        1.1726739406585693,
+        0.6111572980880737,
+        0.8524025678634644,
+        -2.3798646926879883
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 430,
+      "t_s": 8.6,
+      "goal_error_cm": 8.741739392280579,
+      "finger_axis_tilt_from_horizontal_deg": 23.126842181408712,
+      "target_bottom_gap_cm": -0.00013113021850585938,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16644203662872314,
+        -1.1780366897583008,
+        1.171876072883606,
+        0.6117557287216187,
+        0.8529500365257263,
+        -2.3808786869049072
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 432,
+      "t_s": 8.64,
+      "goal_error_cm": 8.741257339715958,
+      "finger_axis_tilt_from_horizontal_deg": 23.047912181058237,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16776873171329498,
+        -1.1796884536743164,
+        1.1745227575302124,
+        0.6095497608184814,
+        0.8516046404838562,
+        -2.381077289581299
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 434,
+      "t_s": 8.68,
+      "goal_error_cm": 8.74168872833252,
+      "finger_axis_tilt_from_horizontal_deg": 22.854865547803872,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16808339953422546,
+        -1.1791162490844727,
+        1.1763039827346802,
+        0.6046143174171448,
+        0.8478516936302185,
+        -2.377199172973633
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 436,
+      "t_s": 8.72,
+      "goal_error_cm": 8.741684257984161,
+      "finger_axis_tilt_from_horizontal_deg": 22.735445966225996,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16837294399738312,
+        -1.1791887283325195,
+        1.1773375272750854,
+        0.6021532416343689,
+        0.845439076423645,
+        -2.37294602394104
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 438,
+      "t_s": 8.76,
+      "goal_error_cm": 8.74142274260521,
+      "finger_axis_tilt_from_horizontal_deg": 22.71537082731811,
+      "target_bottom_gap_cm": -5.9604644775390625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1683049350976944,
+        -1.179295539855957,
+        1.1770634651184082,
+        0.6022120714187622,
+        0.8451743125915527,
+        -2.371278762817383
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 440,
+      "t_s": 8.8,
+      "goal_error_cm": 8.741641789674759,
+      "finger_axis_tilt_from_horizontal_deg": 22.74687145048923,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1678919941186905,
+        -1.1789979934692383,
+        1.1763132810592651,
+        0.6029971241950989,
+        0.8459451198577881,
+        -2.371694326400757
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 442,
+      "t_s": 8.84,
+      "goal_error_cm": 8.74115601181984,
+      "finger_axis_tilt_from_horizontal_deg": 22.801299574888866,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16755135357379913,
+        -1.177628517150879,
+        1.173730492591858,
+        0.6052644848823547,
+        0.8464345335960388,
+        -2.374180793762207
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 444,
+      "t_s": 8.88,
+      "goal_error_cm": 8.740908652544022,
+      "finger_axis_tilt_from_horizontal_deg": 22.899076658913494,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16760867834091187,
+        -1.1767313480377197,
+        1.170754075050354,
+        0.6098554730415344,
+        0.8463844656944275,
+        -2.3772127628326416
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 446,
+      "t_s": 8.92,
+      "goal_error_cm": 8.740842342376709,
+      "finger_axis_tilt_from_horizontal_deg": 23.002465182505727,
+      "target_bottom_gap_cm": -9.5367431640625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16734470427036285,
+        -1.1766626834869385,
+        1.169673204421997,
+        0.6126278638839722,
+        0.8478233218193054,
+        -2.378523826599121
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 448,
+      "t_s": 8.96,
+      "goal_error_cm": 8.74166190624237,
+      "finger_axis_tilt_from_horizontal_deg": 23.120132014654672,
+      "target_bottom_gap_cm": -0.00013113021850585938,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1669960618019104,
+        -1.176941156387329,
+        1.1694667339324951,
+        0.6148672699928284,
+        0.849826991558075,
+        -2.380434989929199
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 450,
+      "t_s": 9.0,
+      "goal_error_cm": 8.741003274917603,
+      "finger_axis_tilt_from_horizontal_deg": 23.317204622032044,
+      "target_bottom_gap_cm": -0.00016689300537109375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16622135043144226,
+        -1.1768358945846558,
+        1.1681528091430664,
+        0.6187001466751099,
+        0.8536365628242493,
+        -2.3846118450164795
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 452,
+      "t_s": 9.040000000000001,
+      "goal_error_cm": 8.740822970867157,
+      "finger_axis_tilt_from_horizontal_deg": 23.48253296023435,
+      "target_bottom_gap_cm": -8.344650268554688e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1656906008720398,
+        -1.1771372556686401,
+        1.1674574613571167,
+        0.6221252679824829,
+        0.8564459681510925,
+        -2.388256072998047
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 454,
+      "t_s": 9.08,
+      "goal_error_cm": 8.740556985139847,
+      "finger_axis_tilt_from_horizontal_deg": 23.554735858444623,
+      "target_bottom_gap_cm": -0.00015497207641601562,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16514907777309418,
+        -1.1766337156295776,
+        1.166599154472351,
+        0.623427152633667,
+        0.8578484058380127,
+        -2.3899316787719727
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 456,
+      "t_s": 9.120000000000001,
+      "goal_error_cm": 8.741353452205658,
+      "finger_axis_tilt_from_horizontal_deg": 23.559595874448803,
+      "target_bottom_gap_cm": 3.5762786865234375e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16479255259037018,
+        -1.1760591268539429,
+        1.1661924123764038,
+        0.623265266418457,
+        0.8580344319343567,
+        -2.39013934135437
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 458,
+      "t_s": 9.16,
+      "goal_error_cm": 8.740533888339996,
+      "finger_axis_tilt_from_horizontal_deg": 23.54322640309745,
+      "target_bottom_gap_cm": -0.00026226043701171875,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16457991302013397,
+        -1.1757158041000366,
+        1.1658316850662231,
+        0.6229541897773743,
+        0.8578962683677673,
+        -2.3898110389709473
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 460,
+      "t_s": 9.200000000000001,
+      "goal_error_cm": 8.740949630737305,
+      "finger_axis_tilt_from_horizontal_deg": 23.569394690196354,
+      "target_bottom_gap_cm": -0.0001430511474609375,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1641337275505066,
+        -1.1756510734558105,
+        1.1644850969314575,
+        0.624612033367157,
+        0.8583137392997742,
+        -2.3912997245788574
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 462,
+      "t_s": 9.24,
+      "goal_error_cm": 8.741506189107895,
+      "finger_axis_tilt_from_horizontal_deg": 23.684988417150294,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16361622512340546,
+        -1.1751322746276855,
+        1.1606208086013794,
+        0.6299757957458496,
+        0.8598343133926392,
+        -2.3919131755828857
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 464,
+      "t_s": 9.28,
+      "goal_error_cm": 8.741404116153717,
+      "finger_axis_tilt_from_horizontal_deg": 23.79097659116814,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16459117829799652,
+        -1.1743178367614746,
+        1.1588839292526245,
+        0.6336801648139954,
+        0.8597245812416077,
+        -2.3931360244750977
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 466,
+      "t_s": 9.32,
+      "goal_error_cm": 8.740463107824326,
+      "finger_axis_tilt_from_horizontal_deg": 23.772813003596024,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16475491225719452,
+        -1.1746420860290527,
+        1.1605814695358276,
+        0.632649838924408,
+        0.8584726452827454,
+        -2.39237642288208
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 468,
+      "t_s": 9.36,
+      "goal_error_cm": 8.741357177495956,
+      "finger_axis_tilt_from_horizontal_deg": 23.69441248153447,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16468723118305206,
+        -1.174832820892334,
+        1.1621052026748657,
+        0.6301162838935852,
+        0.857286810874939,
+        -2.3890740871429443
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 470,
+      "t_s": 9.4,
+      "goal_error_cm": 8.741310238838196,
+      "finger_axis_tilt_from_horizontal_deg": 23.4919741465545,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16409659385681152,
+        -1.1731147766113281,
+        1.1629596948623657,
+        0.6245362758636475,
+        0.8538678288459778,
+        -2.3858370780944824
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 472,
+      "t_s": 9.44,
+      "goal_error_cm": 8.74108374118805,
+      "finger_axis_tilt_from_horizontal_deg": 23.354193432094878,
+      "target_bottom_gap_cm": 1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16468358039855957,
+        -1.1729507446289062,
+        1.1647435426712036,
+        0.6212979555130005,
+        0.850453794002533,
+        -2.3806040287017822
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 474,
+      "t_s": 9.48,
+      "goal_error_cm": 8.741946518421173,
+      "finger_axis_tilt_from_horizontal_deg": 23.36526790409606,
+      "target_bottom_gap_cm": -2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16587771475315094,
+        -1.1747627258300781,
+        1.1677263975143433,
+        0.6201919317245483,
+        0.8508859276771545,
+        -2.3784067630767822
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 476,
+      "t_s": 9.52,
+      "goal_error_cm": 8.741068094968796,
+      "finger_axis_tilt_from_horizontal_deg": 23.372751229237387,
+      "target_bottom_gap_cm": -1.1920928955078125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16546104848384857,
+        -1.1758767366409302,
+        1.1699529886245728,
+        0.6179309487342834,
+        0.8529936671257019,
+        -2.3785037994384766
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 478,
+      "t_s": 9.56,
+      "goal_error_cm": 8.740334957838058,
+      "finger_axis_tilt_from_horizontal_deg": 23.39292464316386,
+      "target_bottom_gap_cm": -7.152557373046875e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.165861114859581,
+        -1.1781048774719238,
+        1.173183798789978,
+        0.6167778968811035,
+        0.8539597392082214,
+        -2.3811240196228027
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 480,
+      "t_s": 9.6,
+      "goal_error_cm": 8.740801364183426,
+      "finger_axis_tilt_from_horizontal_deg": 23.500985887865298,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16492463648319244,
+        -1.177983283996582,
+        1.17036771774292,
+        0.6209901571273804,
+        0.8558093905448914,
+        -2.386233329772949
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 482,
+      "t_s": 9.64,
+      "goal_error_cm": 8.74026045203209,
+      "finger_axis_tilt_from_horizontal_deg": 23.59213411314161,
+      "target_bottom_gap_cm": -0.00011920928955078125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16402222216129303,
+        -1.177293062210083,
+        1.1674797534942627,
+        0.6243917942047119,
+        0.8575295805931091,
+        -2.389277935028076
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 484,
+      "t_s": 9.68,
+      "goal_error_cm": 8.739911764860153,
+      "finger_axis_tilt_from_horizontal_deg": 23.56904817968191,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16351011395454407,
+        -1.1772252321243286,
+        1.168318748474121,
+        0.6227696537971497,
+        0.8576182723045349,
+        -2.3919029235839844
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 486,
+      "t_s": 9.72,
+      "goal_error_cm": 8.73996689915657,
+      "finger_axis_tilt_from_horizontal_deg": 23.38532855700044,
+      "target_bottom_gap_cm": -0.00021457672119140625,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16374337673187256,
+        -1.177596092224121,
+        1.171645164489746,
+        0.6169792413711548,
+        0.8546380400657654,
+        -2.3899476528167725
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 488,
+      "t_s": 9.76,
+      "goal_error_cm": 8.73965322971344,
+      "finger_axis_tilt_from_horizontal_deg": 23.27978182686952,
+      "target_bottom_gap_cm": -0.00019073486328125,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16440358757972717,
+        -1.1787523031234741,
+        1.173340916633606,
+        0.6150476932525635,
+        0.852530837059021,
+        -2.389082431793213
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 490,
+      "t_s": 9.8,
+      "goal_error_cm": 8.740527927875519,
+      "finger_axis_tilt_from_horizontal_deg": 23.266156882825925,
+      "target_bottom_gap_cm": 0.0,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16469937562942505,
+        -1.1794809103012085,
+        1.1732255220413208,
+        0.6158542037010193,
+        0.8521391749382019,
+        -2.386101722717285
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 492,
+      "t_s": 9.84,
+      "goal_error_cm": 8.74057188630104,
+      "finger_axis_tilt_from_horizontal_deg": 23.253040705069658,
+      "target_bottom_gap_cm": 4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16431625187397003,
+        -1.1800692081451416,
+        1.174743413925171,
+        0.6143508553504944,
+        0.8525269031524658,
+        -2.3856494426727295
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 494,
+      "t_s": 9.88,
+      "goal_error_cm": 8.740472793579102,
+      "finger_axis_tilt_from_horizontal_deg": 23.24885725591814,
+      "target_bottom_gap_cm": 2.384185791015625e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.163746640086174,
+        -1.1803476810455322,
+        1.1762653589248657,
+        0.6125379204750061,
+        0.8532367944717407,
+        -2.3862781524658203
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 496,
+      "t_s": 9.92,
+      "goal_error_cm": 8.741390705108643,
+      "finger_axis_tilt_from_horizontal_deg": 23.255008885808998,
+      "target_bottom_gap_cm": -4.76837158203125e-05,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16340957581996918,
+        -1.1799890995025635,
+        1.1756664514541626,
+        0.6126090884208679,
+        0.853704571723938,
+        -2.387683868408203
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 498,
+      "t_s": 9.96,
+      "goal_error_cm": 8.739767968654633,
+      "finger_axis_tilt_from_horizontal_deg": 23.2560905612496,
+      "target_bottom_gap_cm": -0.00026226043701171875,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.16326336562633514,
+        -1.179638147354126,
+        1.174707055091858,
+        0.6130461096763611,
+        0.8539963960647583,
+        -2.388451099395752
+      ],
+      "obstacle_contact_rate": 0.0
+    },
+    {
+      "step": 500,
+      "t_s": 10.0,
+      "goal_error_cm": 8.739446103572845,
+      "finger_axis_tilt_from_horizontal_deg": 23.258735313249602,
+      "target_bottom_gap_cm": -0.0002503395080566406,
+      "contact_recognized": false,
+      "arm_joints_rad": [
+        -0.1628894805908203,
+        -1.1804773807525635,
+        1.1765999794006348,
+        0.6115480661392212,
+        0.8547800779342651,
+        -2.3892407417297363
+      ],
+      "obstacle_contact_rate": 0.0
+    }
+  ],
+  "file": "C:\\python\\Contact-Rich-Manipulation\\videos\\2026-12-06\\Inspire-Sweep-Prof-Final-GoalSpawn-v4\\pull_model9550_20\\pull_06_s1912_e232\\two_views.mp4",
+  "actual_episode": {
+    "env_id": 232,
+    "category": "Pull",
+    "target_xyz": [
+      -0.07393264770507812,
+      -0.23989582061767578,
+      1.1285465955734253
+    ],
+    "hand_xyz": [
+      0.12474226951599121,
+      -0.24614453315734863,
+      1.111451268196106
+    ],
+    "goal_xyz": [
+      0.012582778930664062,
+      -0.2257826328277588,
+      1.0499999523162842
+    ],
+    "anchor_xyz": [
+      -0.07393264770507812,
+      -0.23989582061767578,
+      1.1285465955734253
+    ],
+    "goal_distance_m": 0.08765900135040283,
+    "original_goal_distance_m": 0.08765900135040283,
+    "hand_distance_xy_m": 0.19877316057682037,
+    "hand_distance_3d_m": 0.199506938457489,
+    "goal_side_m": 0.19507700204849243,
+    "approach_lateral_m": 0.038154054433107376,
+    "clock_angle_deg": 170.73500061035156,
+    "obstacles": 0,
+    "outside": false,
+    "target_kind": 5,
+    "target_scale": 0.9697113255289579,
+    "visible_obbs": 0,
+    "hand_bottom_clearance_m": 0.012801170349121094,
+    "target_dimensions_m": [
+      0.08260253071784973,
+      0.040227681398391724,
+      0.15709324181079865
+    ],
+    "initial_hand_drive": [
+      0.21975891292095184,
+      0.3674442768096924,
+      0.4846738278865814,
+      0.2700279951095581,
+      0.2584806978702545,
+      0.09922908991575241
+    ],
+    "finger_direction": [
+      -0.9992488622665405,
+      -0.03886345773935318,
+      2.7939677238464355e-08
+    ],
+    "palm_direction": [
+      0.038731649518013,
+      -0.9958574771881104,
+      0.0822896957397461
+    ],
+    "steps": 500,
+    "final_goal_distance_m": 0.08739446103572845,
+    "min_goal_distance_m": 0.08739446103572845,
+    "min_hand_distance_m": 0.09726226329803467,
+    "contact_steps": 0,
+    "ever_goal": false,
+    "goal_steps": 0,
+    "first_goal_step": -1,
+    "max_displacement_m": 0.0002767246915027499,
+    "max_goal_progress_m": 0.000264577945927158,
+    "max_cross_track_m": 0.00019162280659656972,
+    "first_contact_step": -1,
+    "final_target_xyz": [
+      -0.07365846633911133,
+      -0.23993325233459473,
+      1.1285455226898193
+    ],
+    "final_hand_xyz": [
+      0.004991054534912109,
+      -0.1904897689819336,
+      1.160414218902588
+    ],
+    "terminations": {
+      "object_fall_or_tilt": false,
+      "shelf_failure": false,
+      "timeout": true,
+      "success": false,
+      "tcp_linear_velocity": false
+    },
+    "success": false,
+    "timeout": true
+  },
+  "success_matches_reference": true,
+  "final_error_difference_cm": 0.0,
+  "max_finger_tilt_deg": 23.960221371645247,
+  "max_target_bottom_gap_cm": 4.76837158203125e-05
+}

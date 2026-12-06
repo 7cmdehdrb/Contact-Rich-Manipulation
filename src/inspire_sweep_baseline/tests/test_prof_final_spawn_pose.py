@@ -247,8 +247,8 @@ def test_v2_edge_target_allows_inward_exterior_side_and_distance_bounds(pose):
     assert result.tolist()==[[True,False,False,False,False]]
 
 
-@pytest.mark.parametrize('recover,feasible', [(False,True), (True,True), (True,False)])
-def test_scene_recovers_unlucky_exterior_commands_without_changing_spawn_rules(pose, monkeypatch, recover, feasible):
+@pytest.mark.parametrize('recover,feasible,persistent', [(False,True,False), (True,True,False), (True,False,False), (True,True,True)])
+def test_scene_recovers_unlucky_exterior_commands_without_changing_spawn_rules(pose, monkeypatch, recover, feasible, persistent):
     """Drive the real sampler/selector through 32 impossible exterior commands."""
     class Layout:
         def __init__(self):
@@ -259,7 +259,7 @@ def test_scene_recovers_unlucky_exterior_commands_without_changing_spawn_rules(p
         def sample_commands(self, ids, rng, **kwargs):
             self.commands += 1
             # Outside EEF X=.32 cannot reach a target at X=-.10 within .30m.
-            x = -.10 if self.commands <= 33 or not feasible else .10
+            x = -.10 if self.commands <= (600 if persistent else 33) or not feasible else .10
             target = torch.tensor([x, 0.]).expand(len(ids), -1).clone()
             return target, target+torch.tensor([.08, 0.])
 
@@ -283,6 +283,8 @@ def test_scene_recovers_unlucky_exterior_commands_without_changing_spawn_rules(p
         goal_spawn_hand_target_distance_m=(.10,.30), goal_spawn_hand_within_shelf_strip=True,
         goal_spawn_shelf_half_extents_m=(.2,.455), goal_spawn_object_edge_clearance_m=.02,
         goal_spawn_recovery_batches=4 if recover else 0, goal_spawn_recovery_candidates=64)
+    if persistent:
+        cfg.goal_spawn_retry_until_found = True
     bounds = torch.tensor([[-.02,-.02,-.04],[.02,.02,.04]]).expand(2,17,-1,-1)
     env = SimpleNamespace(cfg=cfg, num_envs=2, _fast_layout=Layout(), _revision_bounds_t=bounds,
         _refactor_spawn_z=torch.full((2,17),1.2),
@@ -314,8 +316,8 @@ def test_scene_recovers_unlucky_exterior_commands_without_changing_spawn_rules(p
     assert env._fast_layout.hand_reservation is None
 
 
-@pytest.mark.parametrize('constrain', [False, True])
-def test_robot_bank_filters_whole_hand_strip_before_capacity_selection(pose, monkeypatch, constrain):
+@pytest.mark.parametrize('constrain,empty_batches,persistent', [(False,0,False), (True,0,False), (True,9,False), (True,9,True)])
+def test_robot_bank_filters_whole_hand_strip_before_capacity_selection(pose, monkeypatch, constrain, empty_batches, persistent):
     class Model:
         hand_boxes = torch.tensor([True])
 
@@ -327,22 +329,33 @@ def test_robot_bank_filters_whole_hand_strip_before_capacity_selection(pose, mon
             return angles[:,:3], torch.zeros(len(angles),4)
 
     env = SimpleNamespace(cfg=SimpleNamespace(goal_spawn_hand_within_shelf_strip=constrain,
-        goal_spawn_shelf_half_extents_m=(.2,.455),goal_spawn_object_edge_clearance_m=.02),
+        goal_spawn_shelf_half_extents_m=(.2,.455),goal_spawn_object_edge_clearance_m=.02,
+        goal_spawn_retry_until_found=persistent),
         _initial_pose_collision=Model(),_initial_pose_rng=torch.Generator().manual_seed(19),
         _fast_layout=SimpleNamespace(spawn_z=torch.ones(1,17)),_fast_ik=SimpleNamespace(chain=Chain()))
     monkeypatch.setattr(pose,'_shared_frame',lambda *args,**kwargs: {})
+    calls = 0
     def proposals(env,index,*args,**kwargs):
+        nonlocal calls
+        calls += 1
         point=torch.tensor([[.1,.2,1.2]]).expand(1,8,-1).clone()
         point[:,:4,1]=.50
         angles=torch.zeros(1,8,6)
         angles[...,:3]=point
         return dict(pose=point,angles=angles,collision_low=point[:,:,None]-.02,
-            collision_high=point[:,:,None]+.02,complete=torch.ones(1,8,dtype=torch.bool))
+            collision_high=point[:,:,None]+.02,complete=torch.full((1,8),calls>empty_batches,dtype=torch.bool))
     monkeypatch.setattr(pose,'_fresh_proposals',proposals)
     ids=torch.tensor([0])
     origin,quat=torch.zeros(1,3),torch.tensor([[1.,0.,0.,0.]])
-    bank=pose._extend_shared_bank(env,ids,origin,origin,quat,origin,quat,{},.02,minimum=1,candidates=8)
+    invoke=lambda: pose._extend_shared_bank(env,ids,origin,origin,quat,origin,quat,{},.02,minimum=1,candidates=8)
+    if empty_batches and not persistent:
+        with pytest.raises(RuntimeError,match='reservoir found no collision-free IK poses'):
+            invoke()
+        assert calls==8
+        return
+    bank=invoke()
     assert bank['retained']==(4 if constrain else 8)
     if constrain:
         assert pose.hand_shelf_strip_mask(bank['values']['collision_low'],
             bank['values']['collision_high'],Model.hand_boxes,.435).all()
+    assert calls==empty_batches+1

@@ -1,0 +1,8 @@
+file 'pull_01_s1912_e441/review.mp4'
+file 'pull_02_s1711_e145/review.mp4'
+file 'pull_03_s1912_e290/review.mp4'
+file 'pull_04_s1711_e127/review.mp4'
+file 'pull_05_s1711_e076/review.mp4'
+file 'pull_06_s1912_e232/review.mp4'
+file 'pull_07_s1711_e482/review.mp4'
+file 'pull_08_s1912_e353/review.mp4'

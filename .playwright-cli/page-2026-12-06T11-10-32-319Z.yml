@@ -1,0 +1,54 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - heading "Revision 생성 수정안" [level=1] [ref=e5]
+      - paragraph [ref=e6]: S = G 허용 범위 · 목표 5–15cm · 장애물 보호 판정 0.5r
+    - generic [ref=e7]: 기하 배치 128개 · 물체 8종 · 시각화 전용
+  - generic "시각화 배치 표본 선택" [ref=e8]:
+    - button "← 이전 배치" [disabled] [ref=e9]
+    - generic [ref=e10]:
+      - text: 표본
+      - spinbutton "표본 번호" [ref=e11]: "1"
+    - button "다음 배치 →" [ref=e12]
+    - generic [ref=e13]: Push · 외부 H · 거리 12.0cm · 장애물 4개 · 물체 종류 ID 5
+  - generic "생성 단계" [ref=e14]:
+    - button "① 물체 S" [ref=e15]
+    - button "② 목표 G" [ref=e16]
+    - button "③ 손 H" [ref=e17]
+    - button "④ 장애물 · 전체" [pressed] [ref=e18]
+  - paragraph [ref=e19]: 작은 초록 원(0.5r)만 주황 보호영역을 피합니다. 큰 원·OBB의 보호영역 중첩은 허용하며, 점선 사각형은 장애물 중심 범위입니다.
+  - img "Revision 수정안의 초기 배치와 공통 S·G 허용 영역" [ref=e21]:
+    - generic [ref=e23]: "-40"
+    - generic [ref=e24]: "-20"
+    - generic [ref=e25]: "0"
+    - generic [ref=e26]: "20"
+    - generic [ref=e27]: "40"
+    - generic [ref=e42]: "1"
+    - generic [ref=e46]: "2"
+    - generic [ref=e50]: "3"
+    - generic [ref=e54]: "4"
+    - generic [ref=e58]: S
+    - generic [ref=e62]: G
+    - generic [ref=e66]: H
+    - generic [ref=e70]: 12시 · 선반 안쪽 (−X)
+    - generic [ref=e71]: 6시 · 로봇 베이스 (+X)
+    - generic [ref=e72]: "좌우: Y (cm) · 선반 100 × 40cm"
+    - generic [ref=e73]: 10cm
+  - generic "범례" [ref=e74]:
+    - generic [ref=e75]: S 중심 생성 범위
+    - generic [ref=e77]: G 중심 허용 범위
+    - generic [ref=e79]: H 기준점 후보
+    - generic [ref=e81]: 이동 보호영역
+    - generic [ref=e83]: 장애물 중심 허용 범위
+    - generic [ref=e85]: 큰 원 r·OBB
+    - generic [ref=e87]: "작은 원 0.5r: 보호 판정"
+  - paragraph [ref=e89]: 공통 경계 여백 R = 9.15cm · 중심 범위 X ±10.85cm / Y ±40.85cm · 현재 큰 원의 보호영역 중첩 0/4개 (작은 원 침범 0개)
+  - group [ref=e90]:
+    - generic "정확한 규칙과 그림의 의미" [ref=e91]
+  - generic [ref=e92]:
+    - text: S·G·H는 이전 수정안의 실제 reset에서 가져오고 장애물만 새 규칙으로 기하 재배치한 시각화입니다. 환경 구현은 변경하지 않았습니다.
+    - 'link "직전 버전: 전체 반경 보호 판정" [ref=e93] [cursor=pointer]':
+      - /url: revision-ik-v3-1-spawn-before-half-radius.html
+    - text: ·
+    - link "원래 Revision 보기" [ref=e94] [cursor=pointer]:
+      - /url: revision-ik-v3-1-spawn-original-5-10.html

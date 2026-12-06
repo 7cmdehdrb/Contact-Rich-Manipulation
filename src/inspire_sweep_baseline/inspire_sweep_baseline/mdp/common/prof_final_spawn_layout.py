@@ -24,6 +24,28 @@ def hand_domain_mask(hand_xy, start_xy, goal_xy, half_angle=math.pi / 12, margin
     return (length > 1e-8) & (pull | (projection <= -margin * length + 1e-8))
 
 
+def aligned_hand_domain_mask(hand_xy, start_xy, goal_xy, max_angle_deg=45., max_lateral_m=.10):
+    """V4 rear approach cone/strip; retain the parent's +/-15 degree Pull exemption.
+
+    Broadcast XY inputs as in hand_domain_mask. This adds only approach
+    geometry; existing distance, full-hand containment and collision checks stay.
+    """
+    if (not math.isfinite(max_angle_deg) or not 0 < max_angle_deg <= 90
+            or not math.isfinite(max_lateral_m) or max_lateral_m <= 0):
+        raise ValueError('Invalid hand approach angle or lateral limit')
+    delta = goal_xy-start_xy
+    length = delta.norm(dim=-1)
+    unit = delta/length.clamp_min(1e-12)[..., None]
+    offset = hand_xy-start_xy
+    rear = -(offset*unit).sum(-1)
+    radius = offset.norm(dim=-1)
+    lateral = (offset[..., 0]*unit[..., 1]-offset[..., 1]*unit[..., 0]).abs()
+    pull = delta[..., 0] >= math.cos(math.pi/12)*length-1e-8
+    aligned = ((rear >= math.cos(math.radians(max_angle_deg))*radius-1e-8)
+               & (lateral <= max_lateral_m+1e-8))
+    return (length > 1e-8) & (pull | aligned)
+
+
 def projected_region_clearance(centers, half, yaw, a, b, front=.20, padding=None):
     """SAT clearance between OBBs and E(a,b), extended parallel to +X to front.
 
@@ -279,12 +301,25 @@ def swept_segment_projection_clearance(centers, half, yaw, a, b, width, front=.2
 class SegmentSweptSpawnLayout(GoalConditionedSpawnLayout):
     """V2 adds swept-segment constraints to the unchanged V1 packing checks."""
 
-    def __init__(self, *args, hand_segment_width_m=.10, target_segment_width_m=.08, **kwargs):
+    def __init__(self, *args, hand_segment_width_m=.10, target_segment_width_m=.08,
+                 spawn_front_relaxation_m=0., **kwargs):
         super().__init__(*args, **kwargs)
         widths = (hand_segment_width_m, target_segment_width_m)
         if any(not math.isfinite(v) or v<=0 for v in widths):
             raise ValueError('Swept-segment widths must be finite and positive')
         self.hand_segment_width_m, self.target_segment_width_m = widths
+        if (not math.isfinite(spawn_front_relaxation_m)
+                or not 0 <= spawn_front_relaxation_m <= self.spawn_extra_inset):
+            raise ValueError('Front relaxation must be finite and within the extra start inset')
+        self.spawn_front_relaxation_m = spawn_front_relaxation_m
+
+    def spawn_bounds(self, ids, edge_clearance=.02):
+        """Relax only the initial target's +X edge; keep the goal workspace."""
+        lower, upper = super().spawn_bounds(ids, edge_clearance)
+        if self.spawn_front_relaxation_m:
+            upper = upper.clone()
+            upper[:, 0] += self.spawn_front_relaxation_m
+        return lower, upper
 
     @torch.no_grad()
     def _candidate_filter(self, ids, target, goal, requested, selected, draws, candidate, *, sorted_slots):

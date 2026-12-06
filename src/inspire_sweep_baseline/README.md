@@ -1,5 +1,9 @@
 # Inspire Sweep Baseline
 
+2026-12-06: **GoalSpawn-v5 센서 관측 제외3종** (`woFT`, `woTactile`, `woFT-Tactile`) 추가. 기본v5 직접 상속, Actor/Critic 직접 입력102/91/85D이며 스폰·보상·제어·실제 센서·OBB176D는 유지한다. [등록·학습·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--v5-센서-관측-ablation-3종).
+
+2026-12-06: **GoalSpawn-v5** 추가. v4의 관측·보상·제어를 상속하고 Revision 기반 스폰에 타겟 yaw 랜덤·공통S/G 영역·목표5–15cm·장애물0–6개·내부0.5r/선반1.0r를 적용한다. [계약·실행·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md) · [실제 내부 Top-Down 관측OBB/S/G 50장](../../outputs/prof_final_goal_spawn_v5_validation/gallery/index.html).
+
 2026-12-05: **GoalSpawn-v3 센서 관측 제외3종** (`woFT`, `woTactile`, `woFT-Tactile`) 추가. 기본v3를 직접 상속하며 Actor/Critic 직접 입력만102/91/85D로 줄인다. 실제 센서·OBB176D·배치·보상·제어는 유지한다. [등록·명령·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-05_prof_final_goal_spawn_v3.md#후속--v3-센서-관측-ablation-3종).
 
 2026-12-05: **GoalSpawn-v3** 추가. v2 직접 상속, 목표7–15cm·장애물 요청0–10개·Final-v0 손가락 굽힘·낮은/v0 높이 후보50:50 혼합을 적용한다. 손 배치/거리/외부 시작/선분 금지 영역과 관측·보상·제어·PPO는 v2를 유지한다. [계약·GPU 검증·사진·학습 명령](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-05_prof_final_goal_spawn_v3.md).

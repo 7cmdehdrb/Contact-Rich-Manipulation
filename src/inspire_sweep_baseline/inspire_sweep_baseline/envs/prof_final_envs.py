@@ -12,7 +12,7 @@ from ..mdp.action_functions.wrench_refactor import SweepOnlyClippedOSCAction
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg, ProfRevisionOSCActionCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
 from ..mdp.common.prof_revision_state import validate_precision_parameters
-from ..mdp.events.prof_final import ProfFinalEventsCfg, ProfFinalGoalSpawnEventsCfg, ProfFinalGoalSpawnV2EventsCfg
+from ..mdp.events.prof_final import ProfFinalEventsCfg, ProfFinalGoalSpawnEventsCfg, ProfFinalGoalSpawnV2EventsCfg, ProfFinalGoalSpawnV5EventsCfg
 from ..mdp.observation_functions.stabilize_sweep import legacy_clipped_previous_action
 from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
@@ -325,6 +325,30 @@ class ProfFinalGoalSpawnV3EnvCfg(ProfFinalGoalSpawnV2EnvCfg):
 
 
 @configclass
+class ProfFinalGoalSpawnV4EnvCfg(ProfFinalGoalSpawnV3EnvCfg):
+    """V3 with aligned approaches and start inset 6cm (robot-side 4cm)."""
+
+    target_spawn_extra_inset_m: float = .06
+    target_spawn_front_relaxation_m: float = .02
+    goal_spawn_retry_until_found: bool = True
+    goal_spawn_hand_approach_max_angle_deg: float = 45.
+    goal_spawn_hand_approach_max_lateral_m: float = .10
+
+    def __post_init__(self):
+        super().__post_init__()
+        import math
+        if (not math.isfinite(self.target_spawn_front_relaxation_m)
+                or not 0 <= self.target_spawn_front_relaxation_m <= self.target_spawn_extra_inset_m):
+            raise ValueError('V4 front relaxation must be within the extra start inset')
+        if (not math.isfinite(self.goal_spawn_hand_approach_max_angle_deg)
+                or not 0 < self.goal_spawn_hand_approach_max_angle_deg <= 90
+                or not math.isfinite(self.goal_spawn_hand_approach_max_lateral_m)
+                or self.goal_spawn_hand_approach_max_lateral_m <= 0):
+            raise ValueError('Invalid V4 hand approach limits')
+        self.events.object_spawn.params.update(min_goal_distance=.05, max_goal_distance=.15)
+
+
+@configclass
 class ProfFinalGoalSpawnV3WoFTEnvCfg(ProfFinalGoalSpawnV3EnvCfg):
     """V3 with only the six F/T inputs removed from Actor and Critic."""
 
@@ -341,5 +365,46 @@ class ProfFinalGoalSpawnV3WoTactileEnvCfg(ProfFinalGoalSpawnV3EnvCfg):
 @configclass
 class ProfFinalGoalSpawnV3WoFTTactileEnvCfg(ProfFinalGoalSpawnV3EnvCfg):
     """V3 with both sensor observation terms removed."""
+
+    observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV5EnvCfg(ProfFinalGoalSpawnV4EnvCfg):
+    """V4 task contract with the approved Revision-style random-yaw spawn."""
+
+    events: ProfFinalGoalSpawnV5EventsCfg = ProfFinalGoalSpawnV5EventsCfg()
+    max_obstacles: int = 6
+    target_spawn_extra_inset_m: float = 0.
+    target_spawn_front_relaxation_m: float = 0.
+
+    def _layout_capacity(self):
+        return 6
+
+    def __post_init__(self):
+        super().__post_init__()
+        # Restore precisely the Revision IK-v3-1 hand rule shown in the HTML.
+        from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV3_1EventsCfg
+        self.events.object_spawn.params['ik_params'] = ProfRevisionHardV0_3_4IKV3_1EventsCfg().object_spawn.params['ik_params']
+        self.events.object_spawn.params.update(spawn_radius=None, min_goal_distance=.05, max_goal_distance=.15)
+
+
+@configclass
+class ProfFinalGoalSpawnV5WoFTEnvCfg(ProfFinalGoalSpawnV5EnvCfg):
+    """V5 with only the six F/T inputs removed from Actor and Critic."""
+
+    observations: ProfFinalWoFTObservationsCfg = ProfFinalWoFTObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV5WoTactileEnvCfg(ProfFinalGoalSpawnV5EnvCfg):
+    """V5 with only the seventeen tactile inputs removed."""
+
+    observations: ProfFinalWoTactileObservationsCfg = ProfFinalWoTactileObservationsCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV5WoFTTactileEnvCfg(ProfFinalGoalSpawnV5EnvCfg):
+    """V5 with both sensor observation terms removed."""
 
     observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()

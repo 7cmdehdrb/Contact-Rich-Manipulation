@@ -5,6 +5,7 @@ against the current target, goal and half-plane before it can be selected.
 """
 
 from time import perf_counter
+from itertools import count
 
 import torch
 from isaaclab.utils.math import quat_apply, quat_apply_inverse, quat_conjugate, quat_mul
@@ -262,7 +263,16 @@ def _extend_shared_bank(env, ids, default_local, base_pos, base_quat, shelf_pos,
     target[:, 2] = env._fast_layout.spawn_z[index, 0]
     goal = target[:, :2].clone()
     goal[:, 0] += .1  # Pull proposals use the complete shelf inset.
-    for _ in range(8):
+    persistent = getattr(getattr(env, 'cfg', None), 'goal_spawn_retry_until_found', False)
+    for bank_round in count():
+        if bank_round >= 8:
+            if bank['retained'] or not persistent:
+                break
+            bank['empty_retries'] = bank.get('empty_retries', 0)+1
+            retries = bank['empty_retries']
+            if retries & (retries-1) == 0:
+                print(f'[GoalSpawn-v4] No certified hand poses yet; '
+                      f'outside={outside}, extra_bank_batches={retries}. Retrying.', flush=True)
         extra = {'outside': True} if outside else {}
         proposals = _fresh_proposals(env, index, target, goal, copy(default_local), copy(base_pos),
             copy(base_quat), copy(shelf_pos), copy(shelf_quat), params, margin, k, **extra)
@@ -317,6 +327,11 @@ def _shared_eligible(env, values, target, goal, ids, margin, *, outside=False, p
     if distance_bounds is not None:
         distance = (points-center[:, None, :2]).norm(dim=-1)
         legal &= (distance >= distance_bounds[0]+1e-4) & (distance <= distance_bounds[1]-1e-4)
+    approach_angle = getattr(cfg, 'goal_spawn_hand_approach_max_angle_deg', None)
+    if approach_angle is not None:
+        from .prof_final_spawn_layout import aligned_hand_domain_mask
+        legal &= aligned_hand_domain_mask(points, center[:, None, :2], (goal+offset)[:, None],
+            approach_angle, cfg.goal_spawn_hand_approach_max_lateral_m)
     if getattr(cfg, 'goal_spawn_hand_within_shelf_strip', False):
         legal &= hand_shelf_strip_mask(low, high, env._initial_pose_collision.hand_boxes,
             cfg.goal_spawn_shelf_half_extents_m[1]-cfg.goal_spawn_object_edge_clearance_m)[None]
@@ -464,8 +479,17 @@ def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_
     recovery_candidates = getattr(env.cfg, 'goal_spawn_recovery_candidates', 64)
     recovery_rows = torch.zeros(n, device=ids.device, dtype=torch.bool)
     recovery_commands = 0
+    persistent = getattr(env.cfg, 'goal_spawn_retry_until_found', False)
     try:
-        for attempt in range(max_rounds+recovery_batches):
+        for attempt in count():
+            extra_round = attempt-(max_rounds+recovery_batches)
+            if extra_round >= 0:
+                if not persistent:
+                    break
+                if extra_round == 0 or (extra_round & (extra_round-1)) == 0:
+                    print(f'[GoalSpawn-v4] Continuing spawn search for {len(pending)} rows; '
+                          f'round={attempt+1}, outside_rows={int(outside[pending].sum())}. '
+                          'Spawn constraints unchanged.', flush=True)
             if attempt < max_rounds:
                 target3 = torch.cat((target[pending], layout.spawn_z[ids[pending], 0, None]), -1)
                 pose, reservation = select_goal_hand_start(env, ids[pending], target3, goal[pending],
@@ -509,7 +533,8 @@ def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_
             if not len(pending):
                 break
             # IK infeasibility redraws fresh commands, never old scenes or
-            # obstacle counts. Bounded coherent rounds avoid per-row grid loops.
+            # obstacle counts. Each batch stays bounded; V4 keeps searching
+            # only pending rows instead of aborting on unlucky finite budgets.
             target[pending], goal[pending] = layout.sample_commands(ids[pending], rng, **command_params)
             command_resamples += len(pending)
         if len(pending):
@@ -549,6 +574,11 @@ def sample_goal_spawn_scene(env, ids, default_local, base_pos, base_quat, shelf_
     if recovery_batches:
         env._initial_pose_metrics.update({'Reset/hand_recovery_rows': int(recovery_rows.sum()),
             'Reset/hand_recovery_commands': recovery_commands})
+    if persistent:
+        env._initial_pose_metrics.update({
+            'Reset/hand_extended_recovery_rounds': max(0, attempt+1-max_rounds-recovery_batches),
+            'Reset/hand_reservoir_empty_retries': sum(getattr(env, key).get('empty_retries', 0)
+                for key in ('_goal_spawn_hand_bank', '_goal_spawn_outside_hand_bank') if hasattr(env, key))})
     return local, yaw, active, goal-target, requested, desired, angles, pe, re
 
 

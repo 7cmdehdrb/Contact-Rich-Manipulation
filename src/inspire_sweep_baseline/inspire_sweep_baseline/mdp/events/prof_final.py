@@ -29,3 +29,14 @@ class ProfFinalGoalSpawnV2EventsCfg(ProfFinalGoalSpawnEventsCfg):
         super().__post_init__()
         from ..event_functions.prof_final import initialize_segment_spawn_geometry
         self.object_geometry.func = initialize_segment_spawn_geometry
+
+
+@configclass
+class ProfFinalGoalSpawnV5EventsCfg(ProfFinalEventsCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        from ..event_functions.prof_final import initialize_revision_spawn_geometry, reset_goal_spawn_scene
+        from ..common.prof_final_revision_spawn import sample_revision_spawn_scene
+        self.object_geometry.func = initialize_revision_spawn_geometry
+        self.object_spawn.func = reset_goal_spawn_scene
+        self.object_spawn.params['scene_sampler'] = sample_revision_spawn_scene

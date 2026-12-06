@@ -264,7 +264,7 @@ def swept_hand_shelf_clear(low, high, eef, target, goal, shelf_low, shelf_high, 
 
 @torch.no_grad()
 def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat,
-                      shelf_pos, shelf_quat, default_quat, params, outside):
+                      shelf_pos, shelf_quat, default_quat, params, outside, *, target_yaw=None):
     """Choose the hand BEFORE clutter, rejecting singular and rear-base poses."""
     from .wrench_refactor_ik import initial_pose_quality
     if not hasattr(env, '_initial_pose_collision'):
@@ -283,6 +283,16 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
     target_center = target+offset
     half = (bounds[:, 1]-bounds[:, 0])/2
     half = half[:, [1, 0, 2]]
+    if target_yaw is not None:
+        # Optional child geometry; the default fixed-yaw path is unchanged.
+        original_offset = bounds.mean(-2)
+        original_half = (bounds[:, 1]-bounds[:, 0])/2
+        c, s = target_yaw.cos(), target_yaw.sin()
+        offset = torch.stack((c*original_offset[:, 0]-s*original_offset[:, 1],
+                              s*original_offset[:, 0]+c*original_offset[:, 1], original_offset[:, 2]), -1)
+        half = torch.stack((c.abs()*original_half[:, 0]+s.abs()*original_half[:, 1],
+                            s.abs()*original_half[:, 0]+c.abs()*original_half[:, 1], original_half[:, 2]), -1)
+        target_center = target+offset
     pending = torch.arange(n, device=target.device)
     result = dict(pose=torch.zeros_like(target), angles=target.new_zeros(n, 6),
         pe=target.new_zeros(n), re=target.new_zeros(n), condition=target.new_zeros(n),
