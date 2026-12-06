@@ -1,6 +1,7 @@
 """V5 random-yaw domains and distinct shelf/interior circle constraints."""
 import importlib
 import math
+from types import SimpleNamespace
 import torch
 import pytest
 
@@ -115,3 +116,38 @@ def test_v5_resamples_only_invalid_goal_rows(load_mdp, monkeypatch):
     torch.testing.assert_close(goal[1:], accepted[0][1], atol=0, rtol=0)
     distances = (goal-target).norm(dim=-1)
     assert ((distances >= .05-1e-6) & (distances <= .15+1e-6)).all()
+
+
+def test_shared_hand_reservation_uses_destination_object_heights(load_mdp):
+    spawn = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_final_revision_spawn')
+    bounds = torch.zeros(2, 17, 2, 3)
+    bounds[0, :, 1, 2] = .1
+    bounds[1, :, 1, 2] = .5
+    env = SimpleNamespace(
+        _initial_pose_collision=SimpleNamespace(hand_boxes=torch.tensor([False, True, False])),
+        _revision_bounds_t=bounds,
+        _refactor_spawn_z=torch.zeros(2, 17),
+    )
+    low = torch.tensor([[[0., 0., .15], [0., 0., .05], [0., 0., .9]]]).expand(2, -1, -1)
+    high = low + .05
+    pose = torch.tensor([[.1, .2, .3]]).expand(2, -1)
+    reservation = spawn._shared_hand_reservation(env, torch.tensor([0, 1]), pose, low, high)
+    assert not reservation['robot_enabled'][0].any()
+    assert reservation['robot_enabled'][1].tolist() == [True, False]
+    torch.testing.assert_close(reservation['eef'], pose[:, :2])
+
+
+def test_shared_hand_frame_mismatch_uses_fresh_selector(load_mdp, monkeypatch):
+    spawn = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_final_revision_spawn')
+    calls = []
+    monkeypatch.setattr(spawn, '_shared_hand_frame', lambda *args: None)
+    def fresh(env, ids, *args, **kwargs):
+        calls.append(ids.clone())
+        return {'complete': torch.ones(len(ids), dtype=torch.bool), 'tested': 2}, {'eef': torch.zeros(len(ids), 2)}
+    monkeypatch.setattr(spawn, 'select_hand_start', fresh)
+    ids = torch.tensor([1, 3])
+    pose, _ = spawn._select_shared_hand_start(SimpleNamespace(), ids,
+        *(torch.zeros(2, 3) for _ in range(8)), {}, torch.zeros(2, dtype=torch.bool),
+        torch.zeros(2), allow_fresh=False)
+    assert len(calls) == 1 and torch.equal(calls[0], ids)
+    assert pose['reused'] == 0 and not pose['cached_rows'].any()

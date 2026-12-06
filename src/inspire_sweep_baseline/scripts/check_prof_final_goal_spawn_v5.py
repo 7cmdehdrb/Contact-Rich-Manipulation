@@ -166,18 +166,21 @@ try:
             torch.testing.assert_close(roots_a,raw.scene['object_collection'].data.object_link_state_w,rtol=0,atol=0)
             for k in a:torch.testing.assert_close(a[k],b[k],rtol=0,atol=0)
             import inspire_sweep_baseline.mdp.common.prof_final_revision_spawn as sampler
-            original_select=sampler.select_hand_start
+            original_select=sampler._select_shared_hand_start
             calls=[0]
             def delayed(env,ids,*values,**kwargs):
                 calls[0]+=1
                 if calls[0]<=40:
-                    return {'complete':torch.zeros(len(ids),dtype=torch.bool,device=ids.device),'tested':0}, {
+                    return {'complete':torch.zeros(len(ids),dtype=torch.bool,device=ids.device),
+                            'cached_rows':torch.zeros(len(ids),dtype=torch.bool,device=ids.device),
+                            'tested':0,'reused':0}, {
                         k:v[ids].clone() for k,v in env._hand_spawn_reservation.items()}
                 return original_select(env,ids,*values,**kwargs)
-            sampler.select_hand_start=delayed
+            sampler._select_shared_hand_start=delayed
             other_before=raw.scene['object_collection'].data.object_link_state_w[1:].clone()
             try:raw.reset(env_ids=torch.tensor([0],device=raw.device))
-            finally:sampler.select_hand_start=original_select
+            finally:sampler._select_shared_hand_start=original_select
+            assert calls[0]>40
             torch.testing.assert_close(other_before,raw.scene['object_collection'].data.object_link_state_w[1:],rtol=0,atol=0)
             report['repeat_seed_exact']=True;report['forced_failed_hand_rounds']=40
             report['partial_reset_other_rows_exact']=True

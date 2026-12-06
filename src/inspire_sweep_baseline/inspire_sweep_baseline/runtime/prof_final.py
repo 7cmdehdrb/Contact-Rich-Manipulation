@@ -337,6 +337,8 @@ class ProfFinalGoalSpawnV5Env(ProfFinalGoalSpawnV4Env):
 
     def reset(self, seed=None, env_ids=None, options=None):
         if seed is not None:
+            if hasattr(self, '_v5_shared_hand_bank'):
+                del self._v5_shared_hand_bank
             self._revision_layout_rng.manual_seed(seed)
             self._goal_reset_seed = seed + 1707
             if hasattr(self, '_goal_reset_rng'):

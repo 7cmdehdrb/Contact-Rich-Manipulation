@@ -7,7 +7,10 @@ No fixed maximum-object inset and no previous-scene replay are used.
 import math
 import torch
 from .prof_revision_layout import ProfRevisionShortLayout, sample_wide_goals
-from .prof_revision_initial_pose import select_hand_start
+from .prof_revision_initial_pose import (
+    opposite_push_side_clearance, reference_outside_valid, select_hand_start,
+    swept_hand_shelf_clear,
+)
 
 
 class RevisionRandomYawSpawnLayout(ProfRevisionShortLayout):
@@ -119,6 +122,191 @@ class RevisionRandomYawSpawnLayout(ProfRevisionShortLayout):
         return local, yaw, active, complete
 
 
+def _shared_hand_frame(env, ids, default_local, base_pos, base_quat, shelf_pos, shelf_quat):
+    """Return a shareable frame, or None when robot/shelf clones differ."""
+    from isaaclab.utils.math import quat_apply_inverse, quat_conjugate, quat_mul
+
+    frame = dict(base_pos=quat_apply_inverse(shelf_quat, base_pos-shelf_pos),
+        base_quat=quat_mul(quat_conjugate(shelf_quat), base_quat),
+        height=default_local[:, 2:], initial=env._fast_initial[ids],
+        limits=env._fast_limits[ids], joints=env.scene['robot'].data.default_joint_pos[ids])
+    bank = getattr(env, '_v5_shared_hand_bank', None)
+    for key, value in frame.items():
+        expected = value[:1] if bank is None else bank['frame'][key]
+        if not torch.allclose(value, expected.expand_as(value), atol=3e-5, rtol=0.):
+            return None
+    return {key: value[:1].clone() for key, value in frame.items()}
+
+
+def _retain_shared_hand_poses(env, ids, pose, reservation, outside,
+                              base_pos, base_quat, shelf_pos, shelf_quat, frame):
+    """Keep certified robot-only poses; target/goal eligibility is never cached."""
+    from isaaclab.utils.math import quat_apply_inverse, quat_conjugate, quat_mul
+
+    bank = getattr(env, '_v5_shared_hand_bank', None)
+    if bank is None:
+        bank = {'frame': frame, 'inside': None, 'outside': None}
+        env._v5_shared_hand_bank = bank
+    model, hand_ids = env._initial_pose_collision, env._initial_hand_randomizer.hand_ids
+    for exterior, name in ((False, 'inside'), (True, 'outside')):
+        current = bank[name]
+        free = 512-(0 if current is None else len(current['low']))
+        if free <= 0:
+            continue
+        rows = (pose['complete'] & (outside == exterior)).nonzero().flatten()
+        if not len(rows):
+            continue
+        if len(rows) > free:
+            order = torch.randperm(len(rows), device=ids.device, generator=env._initial_pose_rng)
+            rows = rows[order[:free]]
+        joints = env.scene['robot'].data.default_joint_pos[ids[rows]].clone()
+        joints[:, env._goal_reset_arm_ids] = pose['angles'][rows]
+        joints[:, hand_ids] = pose['hand'][rows]
+        local_base = quat_apply_inverse(shelf_quat[rows], base_pos[rows]-shelf_pos[rows])
+        local_quat = quat_mul(quat_conjugate(shelf_quat[rows]), base_quat[rows])
+        low, high = model.boxes(joints, local_base, local_quat)
+        addition = dict(low=low, high=high,
+            pose={k: v[rows].clone() for k, v in pose.items()
+                  if torch.is_tensor(v) and k != 'complete'},
+            reservation={k: v[rows].clone() for k, v in reservation.items()})
+        if current is None:
+            bank[name] = addition
+        else:
+            current['low'] = torch.cat((current['low'], low))
+            current['high'] = torch.cat((current['high'], high))
+            for field in ('pose', 'reservation'):
+                for key, value in addition[field].items():
+                    current[field][key] = torch.cat((current[field][key], value))
+
+
+def _shared_hand_eligible(env, ids, bank, target, goal, yaw, params, exterior):
+    """Apply the same current-scene safety tests as fresh hand selection."""
+    model = env._initial_pose_collision
+    n, k = len(target), len(bank['low'])
+    choices = torch.arange(k, device=target.device)[None].expand(n, -1)
+    low, high = bank['low'][choices].flatten(0, 1), bank['high'][choices].flatten(0, 1)
+    bounds = env._revision_bounds_t[ids, 0]
+    offset, half = bounds.mean(-2), (bounds[:, 1]-bounds[:, 0])/2
+    c, s = yaw.cos(), yaw.sin()
+    offset = torch.stack((c*offset[:, 0]-s*offset[:, 1],
+                          s*offset[:, 0]+c*offset[:, 1], offset[:, 2]), -1)
+    half = torch.stack((c.abs()*half[:, 0]+s.abs()*half[:, 1],
+                        s.abs()*half[:, 0]+c.abs()*half[:, 1], half[:, 2]), -1)
+    center, end = target+offset, goal+offset[:, :2]
+    center = center[:, None].expand(-1, k, -1).flatten(0, 1)
+    end = end[:, None].expand(-1, k, -1).flatten(0, 1)
+    radius = half[:, :2].norm(dim=-1)[:, None].expand(-1, k).flatten()
+    half = half[:, None].expand(-1, k, -1).flatten(0, 1)
+    valid = model.clear_boxes(low, high, (center-half)[:, None], (center+half)[:, None],
+        torch.ones(n*k, 1, device=target.device, dtype=torch.bool))
+    valid &= model.lane_clear(low, high, center[:, :2], end, radius)
+    hand_low, hand_high = low[:, model.hand_boxes].amin(1), high[:, model.hand_boxes].amax(1)
+    eef = bank['pose']['pose'][choices].flatten(0, 1)
+    valid &= swept_hand_shelf_clear(hand_low, hand_high, eef,
+        center[:, :2], end, model.shelf_low, model.shelf_high)
+    if params.get('opposite_push_side', False):
+        valid &= opposite_push_side_clearance(hand_low, hand_high, center, half, end) >= .003
+    if exterior and params.get('outside_reference', False):
+        valid &= reference_outside_valid(bank['pose']['pose'][choices], target, goal, params).flatten()
+    return choices, valid.view(n, k)
+
+
+def _shared_hand_reservation(env, ids, cached_pose, low, high):
+    """Recompute asset-dependent arm overlap for the destination environment."""
+    hand_boxes = env._initial_pose_collision.hand_boxes
+    hand_low, hand_high = low[:, hand_boxes].amin(1), high[:, hand_boxes].amax(1)
+    arm_low, arm_high = low[:, ~hand_boxes], high[:, ~hand_boxes]
+    bounds = env._revision_bounds_t[ids]
+    bottom = (env._refactor_spawn_z[ids]+bounds[..., 0, 2]).amin(-1)
+    top = (env._refactor_spawn_z[ids]+bounds[..., 1, 2]).amax(-1)
+    return dict(eef=cached_pose[:, :2],
+        hand_center=(hand_low[:, :2]+hand_high[:, :2])/2,
+        hand_half=(hand_high[:, :2]-hand_low[:, :2])/2,
+        robot_low=arm_low[..., :2], robot_high=arm_high[..., :2],
+        robot_enabled=(arm_high[..., 2]+.003 >= bottom[:, None])
+                      & (arm_low[..., 2]-.003 <= top[:, None]))
+
+
+def _select_shared_hand_start(env, ids, target, goal, default_local, base_pos,
+                              base_quat, shelf_pos, shelf_quat, default_quat,
+                              params, outside, target_yaw, *, allow_fresh=True):
+    """Reuse robot-certified poses globally, then solve only unmatched scenes."""
+    frame = _shared_hand_frame(env, ids, default_local, base_pos, base_quat, shelf_pos, shelf_quat)
+    if frame is None:
+        pose, reservation = select_hand_start(env, ids, target, goal, default_local,
+            base_pos, base_quat, shelf_pos, shelf_quat, default_quat, params, outside,
+            target_yaw=target_yaw)
+        pose['reused'] = 0
+        pose['cached_rows'] = torch.zeros(len(ids), device=ids.device, dtype=torch.bool)
+        return pose, reservation
+    bank = getattr(env, '_v5_shared_hand_bank', None)
+    if bank is None or (bank['inside'] is None and bank['outside'] is None):
+        pose, reservation = select_hand_start(env, ids, target, goal, default_local,
+            base_pos, base_quat, shelf_pos, shelf_quat, default_quat, params, outside,
+            target_yaw=target_yaw)
+        _retain_shared_hand_poses(env, ids, pose, reservation, outside,
+            base_pos, base_quat, shelf_pos, shelf_quat, frame)
+        pose['reused'] = 0
+        pose['cached_rows'] = torch.zeros(len(ids), device=ids.device, dtype=torch.bool)
+        return pose, reservation
+    template = bank['inside'] if bank['inside'] is not None else bank['outside']
+    pose = {key: value.new_zeros(len(ids), *value.shape[1:])
+            for key, value in template['pose'].items()}
+    reservation = {key: value.new_zeros(len(ids), *value.shape[1:])
+                   for key, value in template['reservation'].items()}
+    complete = torch.zeros(len(ids), device=ids.device, dtype=torch.bool)
+    reused = 0
+    for exterior, name in ((False, 'inside'), (True, 'outside')):
+        rows = (outside == exterior).nonzero().flatten()
+        source = bank[name]
+        if not len(rows) or source is None:
+            continue
+        for part in rows.split(64):
+            choices, valid = _shared_hand_eligible(env, ids[part], source, target[part],
+                goal[part], target_yaw[part], params, exterior)
+            found = valid.any(-1)
+            random_rank = torch.rand(valid.shape, device=ids.device,
+                                     generator=env._initial_pose_rng)
+            first = torch.where(valid, random_rank, -1.).argmax(-1)
+            accepted = part[found]
+            chosen = choices[torch.arange(len(part), device=ids.device), first][found]
+            for key, value in source['pose'].items():
+                pose[key][accepted] = value[chosen]
+            current_reservation = _shared_hand_reservation(env, ids[accepted],
+                source['pose']['pose'][chosen], source['low'][chosen], source['high'][chosen])
+            for key, value in current_reservation.items():
+                reservation[key][accepted] = value
+            complete[accepted] = True
+            reused += len(accepted)
+    cached_rows = complete.clone()
+    missing = (~complete).nonzero().flatten()
+    tested = 0
+    if len(missing) and (allow_fresh or
+                         (bank['inside'] is None and not bool(outside[missing].all())) or
+                         (bank['outside'] is None and bool(outside[missing].any()))):
+        inputs = (target, goal, default_local, base_pos, base_quat, shelf_pos, shelf_quat, default_quat)
+        fresh, fresh_reservation = select_hand_start(env, ids[missing],
+            *(value[missing] for value in inputs), params, outside[missing],
+            target_yaw=target_yaw[missing])
+        for key, value in pose.items():
+            value[missing] = fresh[key]
+        for key, value in reservation.items():
+            value[missing] = fresh_reservation[key]
+        complete[missing] = fresh['complete']
+        tested = fresh['tested']
+        _retain_shared_hand_poses(env, ids[missing], fresh, fresh_reservation,
+            outside[missing], base_pos[missing], base_quat[missing],
+            shelf_pos[missing], shelf_quat[missing], frame)
+    for name, key in (('_initial_pose_selected_quat_base', 'quat'),
+                      ('_initial_pose_hand_targets', 'hand'),
+                      ('_initial_pose_hand_drive', 'drive'),
+                      ('_initial_pose_rpy', 'rpy')):
+        getattr(env, name)[ids[complete]] = pose[key][complete]
+    pose['complete'], pose['tested'], pose['reused'] = complete, tested, reused
+    pose['cached_rows'] = cached_rows
+    return pose, reservation
+
+
 @torch.no_grad()
 def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
                                 shelf_pos, shelf_quat, default_quat, params, command_params):
@@ -139,18 +327,20 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     active = torch.zeros((n, 17), device=ids.device, dtype=torch.bool)
     desired, angles = default_local.new_zeros(n, 3), default_local.new_zeros(n, 6)
     pe, re, condition = (default_local.new_zeros(n) for _ in range(3))
+    cached_final = torch.zeros(n, device=ids.device, dtype=torch.bool)
     pending = torch.arange(n, device=ids.device)
     reservations = None
-    rounds = tested = resamples = fallbacks = 0
+    rounds = tested = reused = resamples = fallbacks = 0
     visibility_rejections = torch.zeros((), device=ids.device, dtype=torch.long)
     try:
         while len(pending):
             p = pending
             target3 = torch.cat((target[p], layout.spawn_z[ids[p], 0, None]), -1)
-            pose, reservation = select_hand_start(env, ids[p], target3, goal[p], default_local[p],
+            pose, reservation = _select_shared_hand_start(env, ids[p], target3, goal[p], default_local[p],
                 base_pos[p], base_quat[p], shelf_pos[p], shelf_quat[p], default_quat[p], params, outside[p],
-                target_yaw=layout.target_yaw[ids[p]])
+                layout.target_yaw[ids[p]], allow_fresh=rounds > 0 and rounds % 8 == 0)
             tested += pose['tested']
+            reused += pose['reused']
             if reservations is None:
                 reservations = {k: v.new_zeros(n, *v.shape[1:]) for k, v in reservation.items()}
             ready = pose['complete'].nonzero().flatten()
@@ -165,6 +355,7 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
                 accepted[ready[packed]] = True
                 good = p[accepted]
                 local[good], yaw[good], active[good] = roots[packed], rotations[packed], mask[packed]
+                cached_final[good] = pose['cached_rows'][accepted]
                 for out, key in ((desired, 'pose'), (angles, 'angles'), (pe, 'pe'), (re, 're'), (condition, 'condition')):
                     out[good] = pose[key][accepted]
                 for key, value in reservation.items():
@@ -175,7 +366,7 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
                 fallback = pending[~outside[pending]]
                 outside[fallback] = True
                 fallbacks += len(fallback)
-                if rounds % 4 == 0:
+                if rounds % 2 == 0:
                     target[pending], goal[pending] = layout.sample_commands(ids[pending], rng, **command_params)
                     resamples += len(pending)
                 if rounds % 32 == 0:
@@ -193,6 +384,8 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
             setattr(env, name, value.new_zeros(env.num_envs, *value.shape[1:]))
         getattr(env, name)[ids] = value
     env._initial_pose_metrics = {'Reset/pose_candidates': tested/n, 'Reset/ik_attempts': tested/n,
+        'Reset/hand_pose_reuse_fraction': cached_final.float().mean(),
+        'Reset/hand_pose_reuse_attempts_per_scene': reused/n,
         'Reset/hand_scene_rounds': rounds, 'Reset/hand_outside_fraction': outside.float().mean(),
         'Reset/initial_condition_max': condition.max(), 'Reset/hand_command_resamples': resamples/n,
         'Reset/target_visibility_rejections': visibility_rejections.float()/n,

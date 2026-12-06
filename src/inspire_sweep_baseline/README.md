@@ -1,5 +1,7 @@
 # Inspire Sweep Baseline
 
+2026-12-06: **GoalSpawn-v5 reset 속도 개선**. 공식 `train.py` 2,048환경 베이스 학습 평균33.21→7.70초/iter, wo3종도 각3회 평균7.58/7.61/7.23초로 모두10초 미만. 동일 로봇 자세를 공유하되 타겟/장애물 판정은 매 장면 다시 수행한다. [원인·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--v5-초기화-병목-및-학습-반복-시간-개선).
+
 2026-12-06: **GoalSpawn-v5/wo 배치 예외 최종 감사**. 추가로 재현한 목표점 경계 수치 오류를 실패 행 재추첨으로 복구한다. CPU74·GPU4,608reset·5종 실패 주입·자동512episode reset 통과. [원인·경로 대조·최신 누적 수정본](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--배치-실패-예외-경로-최종-감사).
 
 2026-12-06: **GoalSpawn-v5/wo 타겟 가림 초기화 실패 수정**. 정면 가시성 검사를 추가하고 최종 관측 누락은 실패 행만 재배치한다. GPU2048/seed42에서 기존env170 오류를 재현했다. [원인·수정·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--타겟-가림에-따른-초기-reset-중단-수정).
