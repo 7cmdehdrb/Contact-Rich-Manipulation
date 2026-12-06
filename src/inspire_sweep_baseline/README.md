@@ -1,5 +1,9 @@
 # Inspire Sweep Baseline
 
+2026-12-06: **GoalSpawn-v5/wo 배치 예외 최종 감사**. 추가로 재현한 목표점 경계 수치 오류를 실패 행 재추첨으로 복구한다. CPU74·GPU4,608reset·5종 실패 주입·자동512episode reset 통과. [원인·경로 대조·최신 누적 수정본](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--배치-실패-예외-경로-최종-감사).
+
+2026-12-06: **GoalSpawn-v5/wo 타겟 가림 초기화 실패 수정**. 정면 가시성 검사를 추가하고 최종 관측 누락은 실패 행만 재배치한다. GPU2048/seed42에서 기존env170 오류를 재현했다. [원인·수정·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--타겟-가림에-따른-초기-reset-중단-수정).
+
 2026-12-06: **GoalSpawn-v5 센서 관측 제외3종** (`woFT`, `woTactile`, `woFT-Tactile`) 추가. 기본v5 직접 상속, Actor/Critic 직접 입력102/91/85D이며 스폰·보상·제어·실제 센서·OBB176D는 유지한다. [등록·학습·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--v5-센서-관측-ablation-3종).
 
 2026-12-06: **GoalSpawn-v5** 추가. v4의 관측·보상·제어를 상속하고 Revision 기반 스폰에 타겟 yaw 랜덤·공통S/G 영역·목표5–15cm·장애물0–6개·내부0.5r/선반1.0r를 적용한다. [계약·실행·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md) · [실제 내부 Top-Down 관측OBB/S/G 50장](../../outputs/prof_final_goal_spawn_v5_validation/gallery/index.html).

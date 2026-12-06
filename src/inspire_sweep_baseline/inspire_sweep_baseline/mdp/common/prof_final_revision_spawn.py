@@ -36,16 +36,32 @@ class RevisionRandomYawSpawnLayout(ProfRevisionShortLayout):
 
     def sample_commands(self, ids, generator, spawn_radius=None, edge_clearance=.02,
                         excluded_x_half_angle=0., min_goal_distance=.05, max_goal_distance=.15):
-        if spawn_radius is not None or excluded_x_half_angle != 0 or not 0 < min_goal_distance <= max_goal_distance:
+        if (spawn_radius is not None or excluded_x_half_angle != 0
+                or not all(math.isfinite(v) for v in (min_goal_distance, max_goal_distance, edge_clearance))
+                or edge_clearance < 0 or not 0 < min_goal_distance <= max_goal_distance):
             raise ValueError('V5 requires full-angle rectangular commands with positive distances')
-        self.target_yaw[ids] = 2*math.pi*torch.rand(len(ids), device=ids.device, generator=generator)-math.pi
-        lower, upper = self.workspace_bounds(ids, edge_clearance)
-        draws = torch.rand((len(ids), 4), device=ids.device, generator=generator)
-        target = lower+draws[:, :2]*(upper-lower)
-        goal = sample_wide_goals(target, lower, upper, min_goal_distance, draws[:, 2], draws[:, 3], max_goal_distance)
+        target = self.bounds.new_empty(len(ids), 2)
+        goal = torch.empty_like(target)
+        pending = torch.arange(len(ids), device=ids.device)
+        rounds = 0
+        while len(pending):
+            selected = ids[pending]
+            self.target_yaw[selected] = 2*math.pi*torch.rand(len(selected), device=ids.device, generator=generator)-math.pi
+            lower, upper = self.workspace_bounds(selected, edge_clearance)
+            draws = torch.rand((len(selected), 4), device=ids.device, generator=generator)
+            start = lower+draws[:, :2]*(upper-lower)
+            end, valid = sample_wide_goals(start, lower, upper, min_goal_distance,
+                draws[:, 2], draws[:, 3], max_goal_distance, return_valid=True)
+            target[pending[valid]], goal[pending[valid]] = start[valid], end[valid]
+            pending = pending[~valid]
+            rounds += 1
+            if len(pending) and rounds % 32 == 0:
+                print(f'[GoalSpawn-v5] Resampling {len(pending)} goal boundary cases '
+                      f'(round {rounds})', flush=True)
         return target, goal
 
-    def pack(self, ids, generator, target, goal, requested, selected, obstacle_yaw):
+    def pack(self, ids, generator, target, goal, requested, selected, obstacle_yaw,
+             minimum_width=.02, minimum_ratio=.20):
         """Bounded random packing; unsuccessful rows retry a fresh hand/command."""
         n = len(ids)
         offset, _ = self.target_geometry(ids)
@@ -89,6 +105,17 @@ class RevisionRandomYawSpawnLayout(ProfRevisionShortLayout):
         local = self.bounds.new_zeros(n, 17, 3)
         local[..., :2] = centers-shift
         local[..., 2] = self.spawn_z[ids]
+        # Clearance from the swept region does not imply frontal visibility.
+        # Use the same rotated boxes and observer as the final reset snapshot.
+        from isaaclab.utils.math import quat_apply
+        from .prof_final_spawn_observer import observe_goal_spawn_batch
+        rotation = local.new_zeros(n, 17, 4)
+        rotation[..., 0], rotation[..., 3] = (yaw/2).cos(), (yaw/2).sin()
+        boxes = torch.cat((local+quat_apply(rotation, mean),
+                           bounds[..., 1, :]-bounds[..., 0, :], yaw[..., None]), -1)
+        status = observe_goal_spawn_batch(boxes, active, minimum_width, minimum_ratio)[-1]
+        self.last_visibility_rejections = ((status == 1) & complete).sum()
+        complete &= (status == 0) | (status == 2)
         return local, yaw, active, complete
 
 
@@ -115,6 +142,7 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     pending = torch.arange(n, device=ids.device)
     reservations = None
     rounds = tested = resamples = fallbacks = 0
+    visibility_rejections = torch.zeros((), device=ids.device, dtype=torch.long)
     try:
         while len(pending):
             p = pending
@@ -131,7 +159,9 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
                 found = p[ready]
                 layout.hand_reservation = {k: v[ready] for k, v in reservation.items()}
                 roots, rotations, mask, packed = layout.pack(ids[found], rng, target[found], goal[found],
-                    requested[found], selected[found], obstacle_yaw[found])
+                    requested[found], selected[found], obstacle_yaw[found],
+                    env.cfg.obb_minimum_width, env.cfg.obb_minimum_ratio)
+                visibility_rejections += layout.last_visibility_rejections
                 accepted[ready[packed]] = True
                 good = p[accepted]
                 local[good], yaw[good], active[good] = roots[packed], rotations[packed], mask[packed]
@@ -165,5 +195,6 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     env._initial_pose_metrics = {'Reset/pose_candidates': tested/n, 'Reset/ik_attempts': tested/n,
         'Reset/hand_scene_rounds': rounds, 'Reset/hand_outside_fraction': outside.float().mean(),
         'Reset/initial_condition_max': condition.max(), 'Reset/hand_command_resamples': resamples/n,
+        'Reset/target_visibility_rejections': visibility_rejections.float()/n,
         'Reset/hand_exterior_fallback_fraction': fallbacks/n}
     return local, yaw, active, goal-target, requested, desired, angles, pe, re

@@ -9,6 +9,14 @@ from ..common.stabilize_sweep_contact import cache_static_local_com
 from ..common.prof_revision_obb_gpu import observe_batch, observe_hard_batch
 
 
+class TargetOccludedError(RuntimeError):
+    """A hard snapshot may be retried by an explicitly opted-in child reset."""
+
+    def __init__(self, env_ids):
+        self.env_ids = env_ids.clone()
+        super().__init__(f'Hard layout occluded its target: envs={env_ids.tolist()}')
+
+
 def initialize_wide_geometry(env, env_ids):
     """Child-only layout constructor; keep other startup call contracts intact."""
     from functools import partial
@@ -44,7 +52,7 @@ def _snapshot(env, ids, local, yaw, active, shelf_state, *, hard=False, observer
     if bool((status == 3).any()):
         raise RuntimeError('Prof Revision observer active-source capacity exceeded')
     if hard and bool(target_missing.any()):
-        raise RuntimeError(f'Hard layout occluded its target: envs={ids[target_missing].tolist()}')
+        raise TargetOccludedError(ids[target_missing])
     if bool(failed.any()):
         active[failed, 1:] = False
         fallback = observe_batch(boxes[failed], active[failed], env.cfg.obb_minimum_width, env.cfg.obb_minimum_ratio)

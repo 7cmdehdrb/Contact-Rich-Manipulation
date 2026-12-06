@@ -57,7 +57,7 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
                           observation_noise=.01, visibility_threshold=.35,
                           visibility_flip_probability=.01, observation_swap_probability=.1,
                           position_std_m=.003, size_std_fraction=.03, angle_std_deg=2.,
-                          support_std_m=.0003, scene_sampler=None):
+                          support_std_m=.0003, scene_sampler=None, retry_occluded_target=False):
     """Fresh goal-conditioned hand/clutter reset, then the parent's perception."""
     from time import perf_counter
     from isaaclab.utils.math import quat_apply_inverse, quat_conjugate, quat_mul
@@ -65,7 +65,7 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
     from ..common.prof_final_spawn_pose import sample_goal_spawn_scene
     from ..common.stabilize_sweep_layout import configure_test_layout_batch, test_inactive_positions
     from ..common.stabilize_sweep_contact import cache_static_local_com
-    from .prof_revision import _snapshot
+    from .prof_revision import _snapshot, TargetOccludedError
     from ..common.prof_final_spawn_observer import observe_goal_spawn_batch
     ids = (torch.arange(env.num_envs, device=env.device) if env_ids is None else
            torch.as_tensor(env_ids, device=env.device, dtype=torch.long))
@@ -73,26 +73,45 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
         return
     started = perf_counter()
     configure_test_layout_batch(env)
-    fast_reset_scene(env, ids, ik_params=ik_params, spawn_radius=spawn_radius,
+    reset_params = dict(ik_params=ik_params, spawn_radius=spawn_radius,
         edge_clearance=edge_clearance, excluded_x_half_angle=excluded_x_half_angle,
         min_goal_distance=min_goal_distance, max_goal_distance=max_goal_distance,
         observation_noise=observation_noise, visibility_threshold=visibility_threshold,
         visibility_flip_probability=visibility_flip_probability,
         observation_swap_probability=observation_swap_probability,
-        reuse_unchanged_states=True, inactive_positions=test_inactive_positions(env)[ids],
+        reuse_unchanged_states=True,
         populate_legacy_observation=False, scene_sampler=sample_goal_spawn_scene if scene_sampler is None else scene_sampler)
+    fast_reset_scene(env, ids, inactive_positions=test_inactive_positions(env)[ids], **reset_params)
     cache_static_local_com(env)
     placed = perf_counter()
     objects, shelf = env.scene['object_collection'], env.scene['shelf'].data.root_state_w[ids]
-    states = objects.data.object_link_state_w[ids]
-    q = shelf[:, None, 3:7].expand(-1, 17, -1)
-    local = quat_apply_inverse(q, states[..., :3]-shelf[:, None, :3])
-    relative = quat_mul(quat_conjugate(q), states[..., 3:7])
-    w, x, y, z = relative.unbind(-1)
-    yaw = torch.atan2(2*(w*z+x*y), 1-2*(y*y+z*z))
-    active = env._active_object_mask[ids]
-    diagnostics = _snapshot(env, ids, local, yaw, active.clone(), shelf, hard=True,
-                            observer=observe_goal_spawn_batch)
+    visibility_retries = retry_rounds = 0
+    while True:
+        states = objects.data.object_link_state_w[ids]
+        q = shelf[:, None, 3:7].expand(-1, 17, -1)
+        local = quat_apply_inverse(q, states[..., :3]-shelf[:, None, :3])
+        relative = quat_mul(quat_conjugate(q), states[..., 3:7])
+        w, x, y, z = relative.unbind(-1)
+        yaw = torch.atan2(2*(w*z+x*y), 1-2*(y*y+z*z))
+        active = env._active_object_mask[ids]
+        try:
+            diagnostics = _snapshot(env, ids, local, yaw, active.clone(), shelf, hard=True,
+                                    observer=observe_goal_spawn_batch)
+            break
+        except TargetOccludedError as error:
+            if not retry_occluded_target:
+                raise
+            # Recheck actual written poses: world/local rounding can change a
+            # visibility threshold decision made by the sampler. Keep good rows.
+            retry_ids = error.env_ids
+            visibility_retries += len(retry_ids)
+            retry_rounds += 1
+            if retry_rounds % 32 == 0:
+                print(f'[GoalSpawn-v5] Resampling {len(retry_ids)} occluded targets '
+                      f'(round {retry_rounds})', flush=True)
+            fast_reset_scene(env, retry_ids,
+                inactive_positions=test_inactive_positions(env)[retry_ids], **reset_params)
+            cache_static_local_com(env)
     cache_perceived_obbs(env, ids, position_std_m=position_std_m,
         size_std_fraction=size_std_fraction, angle_std_deg=angle_std_deg, support_std_m=support_std_m)
     actual = active[:, 1:].sum(-1)
@@ -112,6 +131,8 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
         'Reset/batch_ms': 1000*(perf_counter()-started),
         **env._initial_pose_metrics,
     }
+    if retry_occluded_target:
+        env._reset_diagnostics['Reset/target_snapshot_retries'] = visibility_retries/len(ids)
 
 
 def initialize_revision_spawn_geometry(env, env_ids):

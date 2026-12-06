@@ -6,7 +6,8 @@ import warp as wp
 from types import SimpleNamespace
 
 
-def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw, maximum=None):
+def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw, maximum=None,
+                      *, return_valid=False):
     """Uniform feasible angle and ray distance, without rejecting start points.
 
     Split the circle at its (at most eight) rectangle intersections. Duplicate
@@ -27,7 +28,7 @@ def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw, 
     lengths = (cuts[:, 1:]-cuts[:, :-1])*allowed
     cumulative = lengths.cumsum(-1)
     total = cumulative[:, -1]
-    if bool((total <= 0).any()):
+    if not return_valid and bool((total <= 0).any()):
         raise ValueError('Wide target domain has no feasible minimum-distance direction')
     rank = angle_draw*total
     index = (cumulative <= rank[:, None]).sum(-1).clamp_max(lengths.shape[1]-1)
@@ -37,12 +38,18 @@ def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw, 
     boundary = torch.where(direction >= 0, upper, lower)
     ray = torch.where(direction.abs() > 1e-10, (boundary-target)/direction,
                       torch.full_like(direction, float('inf'))).amin(-1)
-    if bool((ray < minimum-1e-6).any()):
+    if not return_valid and bool((ray < minimum-1e-6).any()):
         raise RuntimeError('Feasible angle produced a ray shorter than the minimum')
+    valid = (total > 0) & (ray >= minimum-1e-6)
     if maximum is not None:
         ray = ray.clamp_max(maximum)
     distance = minimum+(ray-minimum)*distance_draw
-    return target+distance[:, None]*direction
+    goal = target+distance[:, None]*direction
+    if return_valid:
+        valid &= torch.isfinite(goal).all(-1)
+        valid &= ((goal >= lower-1e-6) & (goal <= upper+1e-6)).all(-1)
+        return goal, valid
+    return goal
 
 
 class ProfRevisionWideLayout(CircleResetLayout):

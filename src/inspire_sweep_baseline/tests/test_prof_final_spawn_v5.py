@@ -2,6 +2,7 @@
 import importlib
 import math
 import torch
+import pytest
 
 
 def layout(load_mdp, count=32):
@@ -56,3 +57,61 @@ def test_half_radius_interior_full_radius_boundary(load_mdp):
     edge=torch.tensor([[.2-float(.75*radius),.3]])
     boundary=torch.minimum(.2-edge[:,0].abs(),.5-edge[:,1].abs())
     assert (boundary>=.5*radius).all() and not (boundary>=radius).any()
+
+
+def test_packed_scenes_have_a_visible_target(load_mdp):
+    """The exact frontal observer must accept every scene marked complete."""
+    observer = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_final_spawn_observer')
+    obj = layout(load_mdp, 128)
+    ids = torch.arange(128)
+    rng = torch.Generator().manual_seed(42)
+    start, goal = obj.sample_commands(ids, rng)
+    obj.hand_reservation = dict(hand_half=torch.zeros(128, 2),
+        hand_center=torch.full((128, 2), 2.), eef=torch.zeros(128, 2),
+        robot_low=torch.zeros(128, 0, 2), robot_high=torch.zeros(128, 0, 2),
+        robot_enabled=torch.zeros(128, 0, dtype=torch.bool))
+    roots, yaw, active, complete = obj.pack(ids, rng, start, goal,
+        torch.full((128,), 6), torch.arange(1, 7).expand(128, -1), torch.zeros(128, 6))
+    mean = obj.bounds.mean(-2)
+    c, s = yaw.cos(), yaw.sin()
+    shift = torch.stack((c*mean[..., 0]-s*mean[..., 1],
+                         s*mean[..., 0]+c*mean[..., 1], mean[..., 2]), -1)
+    boxes = torch.cat((roots+shift, obj.bounds[..., 1, :]-obj.bounds[..., 0, :], yaw[..., None]), -1)
+    status = observer.observe_goal_spawn_batch(boxes, active)[-1]
+    assert complete.any(), 'Fixture must retain valid scenes'
+    assert not ((status == 1) & complete).any(), 'Hard layout occluded its target'
+
+
+def test_goal_ray_roundoff_can_be_rejected_without_raising(load_mdp):
+    module = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_layout')
+    target = torch.tensor([[.09205659478902817, -.40605753660202026]])
+    upper = torch.tensor([[.09205660969018936, .40605753660202026]])
+    args = (target, -upper, upper, .05, torch.zeros(1), torch.full((1,), .5), .15)
+    # Preserve the legacy caller contract while allowing V5 to reject the row.
+    with pytest.raises(RuntimeError, match='ray shorter than the minimum'):
+        module.sample_wide_goals(*args)
+    goal, valid = module.sample_wide_goals(*args, return_valid=True)
+    assert not valid.any()
+    assert torch.isfinite(goal).all()
+
+
+def test_v5_resamples_only_invalid_goal_rows(load_mdp, monkeypatch):
+    module = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_final_revision_spawn')
+    original = module.sample_wide_goals
+    calls, accepted = [], []
+    def delayed(target, *args, **kwargs):
+        calls.append(len(target))
+        goal, valid = original(target, *args, **kwargs)
+        if len(calls) == 1:
+            accepted.append((target[1:].clone(), goal[1:].clone()))
+        if len(calls) <= 40:
+            valid[0] = False
+        return goal, valid
+    monkeypatch.setattr(module, 'sample_wide_goals', delayed)
+    obj = layout(load_mdp, 4)
+    target, goal = obj.sample_commands(torch.arange(4), torch.Generator().manual_seed(42))
+    assert calls == [4]+[1]*40
+    torch.testing.assert_close(target[1:], accepted[0][0], atol=0, rtol=0)
+    torch.testing.assert_close(goal[1:], accepted[0][1], atol=0, rtol=0)
+    distances = (goal-target).norm(dim=-1)
+    assert ((distances >= .05-1e-6) & (distances <= .15+1e-6)).all()
