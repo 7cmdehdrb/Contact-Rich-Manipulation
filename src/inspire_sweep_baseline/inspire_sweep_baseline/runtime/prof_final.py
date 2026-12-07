@@ -344,3 +344,14 @@ class ProfFinalGoalSpawnV5Env(ProfFinalGoalSpawnV4Env):
             if hasattr(self, '_goal_reset_rng'):
                 self._goal_reset_rng.manual_seed(self._goal_reset_seed)
         return super().reset(seed=seed, env_ids=env_ids, options=options)
+
+
+class ProfFinalGoalSpawnV6Env(ProfFinalGoalSpawnV5Env):
+    """V5 lifecycle with V6's isolated angular reward state."""
+
+    def _create_state(self, count, device, cfg):
+        from ..mdp.common.prof_revision_state import ProfFinalGoalSpawnV6State
+        return ProfFinalGoalSpawnV6State(
+            count, device, cfg.sweep_force_fade_inner_m, cfg.sweep_force_fade_outer_m,
+            cfg.sweep_precision_radius_m, cfg.sweep_precision_max_multiplier,
+            alignment_power=cfg.sweep_alignment_power)

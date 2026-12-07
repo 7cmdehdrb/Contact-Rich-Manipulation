@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "triggers_replayed": [
+    {
+      "stage": 1,
+      "reason": "goal_entry_plus_1s",
+      "seconds": 2.16
+    },
+    {
+      "stage": 2,
+      "reason": "goal_entry_plus_1s",
+      "seconds": 1.74
+    }
+  ],
+  "video_checks": {
+    "high_angle": {
+      "frames": 98,
+      "fps": 25.0,
+      "resolution": [
+        960,
+        540
+      ]
+    },
+    "inside_top_down": {
+      "frames": 98,
+      "fps": 25.0,
+      "resolution": [
+        960,
+        540
+      ]
+    },
+    "rear_eye_level": {
+      "frames": 98,
+      "fps": 25.0,
+      "resolution": [
+        960,
+        540
+      ]
+    }
+  },
+  "production_files_unchanged": 585,
+  "checkpoint_unchanged": true,
+  "three_or_triggers": true,
+  "registered_environment_modified": false
+}

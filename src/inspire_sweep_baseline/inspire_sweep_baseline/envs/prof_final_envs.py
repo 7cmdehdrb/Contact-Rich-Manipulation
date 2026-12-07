@@ -13,6 +13,7 @@ from ..mdp.actions.prof_revision import ProfRevisionActionsCfg, ProfRevisionOSCA
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
 from ..mdp.common.prof_revision_state import validate_precision_parameters
 from ..mdp.events.prof_final import ProfFinalEventsCfg, ProfFinalGoalSpawnEventsCfg, ProfFinalGoalSpawnV2EventsCfg, ProfFinalGoalSpawnV5EventsCfg
+from ..mdp.events.prof_final import ProfFinalGoalSpawnV6EventsCfg
 from ..mdp.observation_functions.stabilize_sweep import legacy_clipped_previous_action
 from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
@@ -387,6 +388,27 @@ class ProfFinalGoalSpawnV5EnvCfg(ProfFinalGoalSpawnV4EnvCfg):
         from ..mdp.events.prof_revision import ProfRevisionHardV0_3_4IKV3_1EventsCfg
         self.events.object_spawn.params['ik_params'] = ProfRevisionHardV0_3_4IKV3_1EventsCfg().object_spawn.params['ik_params']
         self.events.object_spawn.params.update(spawn_radius=None, min_goal_distance=.05, max_goal_distance=.15)
+
+
+@configclass
+class ProfFinalGoalSpawnV6EnvCfg(ProfFinalGoalSpawnV5EnvCfg):
+    """V5 with circumcircle X bounds, fixed start Y and sharper force alignment."""
+
+    events: ProfFinalGoalSpawnV6EventsCfg = ProfFinalGoalSpawnV6EventsCfg()
+    target_start_center_y_limit_m: float = .35
+    sweep_force_fade_inner_m: float = .01
+    sweep_force_fade_outer_m: float = .03
+    sweep_alignment_power: float = 8.
+
+    def __post_init__(self):
+        super().__post_init__()
+        # Same contacts/solver; reserve less unused broadphase GPU memory.
+        # Verified with native 2048-env training and identical policy updates.
+        self.sim.physx.gpu_found_lost_aggregate_pairs_capacity = 2 ** 22
+        if (not math.isfinite(self.target_start_center_y_limit_m)
+                or not 0 < self.target_start_center_y_limit_m < .5
+                or not math.isfinite(self.sweep_alignment_power) or self.sweep_alignment_power < 1.):
+            raise ValueError('Invalid V6 fixed start Y limit or angular power')
 
 
 @configclass

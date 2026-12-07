@@ -41,3 +41,11 @@ class ProfFinalGoalSpawnV5EventsCfg(ProfFinalEventsCfg):
         self.object_spawn.func = reset_goal_spawn_scene
         self.object_spawn.params['scene_sampler'] = sample_revision_spawn_scene
         self.object_spawn.params['retry_occluded_target'] = True
+
+
+@configclass
+class ProfFinalGoalSpawnV6EventsCfg(ProfFinalGoalSpawnV5EventsCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        from ..event_functions.prof_final import initialize_v6_spawn_geometry
+        self.object_geometry.func = initialize_v6_spawn_geometry

@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-12-07: **GoalSpawn-v6 목표 경계 완화 반영**. v5 직접 상속, 시작 S 중심 Y ±35cm 고정, S/G 외접원 선반 내부, G의 추가 Y 여유 제거, 방향 완화3→1cm·각도8제곱을 적용했다. v6 GPU aggregate pair 버퍼4M을 유지한2,048환경 공식 학습12회 평균7.7125초/최대8.32초로 전 반복10초 미만이다(직전 평균7.7417초). 관측·행동·PPO 학습량은 유지하며 Actor/Critic·양쪽 encoder 갱신을 검증했다. [환경 계약·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V6_ENVIRONMENT.md).
+
+```powershell
+python src/inspire_sweep_baseline/scripts/train.py --task inspire_sweep_baseline/Inspire-Sweep-Prof-Final-GoalSpawn-v6 --num_envs 2048 --headless
+```
+
 2026-12-06: **GoalSpawn-v5 reset 속도 개선**. 공식 `train.py` 2,048환경 베이스 학습 평균33.21→7.70초/iter, wo3종도 각3회 평균7.58/7.61/7.23초로 모두10초 미만. 동일 로봇 자세를 공유하되 타겟/장애물 판정은 매 장면 다시 수행한다. [원인·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--v5-초기화-병목-및-학습-반복-시간-개선).
 
 2026-12-06: **GoalSpawn-v5/wo 배치 예외 최종 감사**. 추가로 재현한 목표점 경계 수치 오류를 실패 행 재추첨으로 복구한다. CPU74·GPU4,608reset·5종 실패 주입·자동512episode reset 통과. [원인·경로 대조·최신 누적 수정본](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-06_prof_final_goal_spawn_v5.md#후속--배치-실패-예외-경로-최종-감사).

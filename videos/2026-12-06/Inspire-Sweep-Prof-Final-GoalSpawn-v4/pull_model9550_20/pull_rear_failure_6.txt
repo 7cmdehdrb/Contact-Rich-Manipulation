@@ -1,6 +1,0 @@
-file 'pull_09_s1711_e352/review.mp4'
-file 'pull_10_s1711_e218/review.mp4'
-file 'pull_11_s1711_e130/review.mp4'
-file 'pull_12_s1912_e409/review.mp4'
-file 'pull_13_s1912_e226/review.mp4'
-file 'pull_14_s1912_e496/review.mp4'

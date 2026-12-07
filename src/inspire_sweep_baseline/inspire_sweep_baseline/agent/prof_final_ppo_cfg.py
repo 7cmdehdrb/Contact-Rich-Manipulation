@@ -119,6 +119,11 @@ class ProfFinalGoalSpawnV5PPORunnerCfg(ProfFinalGoalSpawnV4PPORunnerCfg):
 
 
 @configclass
+class ProfFinalGoalSpawnV6PPORunnerCfg(ProfFinalGoalSpawnV5PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_v6'
+
+
+@configclass
 class ProfFinalGoalSpawnV3WoFTPPORunnerCfg(ProfFinalGoalSpawnV3PPORunnerCfg):
     experiment_name = 'inspire_sweep_prof_final_goal_spawn_woft_v3'
 

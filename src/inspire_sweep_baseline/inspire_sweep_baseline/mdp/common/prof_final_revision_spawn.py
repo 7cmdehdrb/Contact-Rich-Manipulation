@@ -122,6 +122,69 @@ class RevisionRandomYawSpawnLayout(ProfRevisionShortLayout):
         return local, yaw, active, complete
 
 
+class GoalSpawnV6Layout(RevisionRandomYawSpawnLayout):
+    """Circumcircle-safe X, fixed start Y and independently bounded goals."""
+
+    def __init__(self, *args, start_y_limit=.35, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not math.isfinite(start_y_limit) or not 0 < start_y_limit < .5:
+            raise ValueError('V6 start Y limit must be finite and inside the shelf')
+        self.start_y_limit = start_y_limit
+        half = (self.bounds[:, 0, 1, :2]-self.bounds[:, 0, 0, :2])/2
+        self.target_circumradius = half.norm(dim=-1)
+        if (not bool(torch.isfinite(half).all()) or bool((half <= 0).any())
+                or bool((self.target_circumradius >= .2).any())
+                or bool((self.target_circumradius+start_y_limit > .5).any())):
+            raise ValueError('V6 target circumcircle does not fit the fixed start domain')
+
+    def workspace_bounds(self, ids, edge_clearance=.02):
+        """Goal roots: the whole circumcircle stays on the shelf, no inset."""
+        offset, _ = self.target_geometry(ids)
+        radius = self.target_circumradius[ids]
+        extent = torch.stack((.2-radius, .5-radius), -1)
+        return -extent-offset, extent-offset
+
+    def spawn_bounds(self, ids, edge_clearance=.02):
+        offset, _ = self.target_geometry(ids)
+        extent = torch.stack((.2-self.target_circumradius[ids],
+                              offset.new_full((len(ids),), self.start_y_limit)), -1)
+        return -extent-offset, extent-offset
+
+    def sample_commands(self, ids, generator, spawn_radius=None, edge_clearance=.02,
+                        excluded_x_half_angle=0., min_goal_distance=.05, max_goal_distance=.15):
+        if (spawn_radius is not None or excluded_x_half_angle != 0
+                or not all(math.isfinite(v) for v in (min_goal_distance, max_goal_distance, edge_clearance))
+                or edge_clearance < 0 or not 0 < min_goal_distance <= max_goal_distance):
+            raise ValueError('V6 requires full-angle commands with positive distances')
+        # Ensure every start lies in the goal rectangle for every sampled yaw;
+        # a half-diagonal-sized lower bound also rules out impossible commands.
+        radius = self.target_circumradius[ids]
+        goal_y_min = .5-radius
+        if (bool((goal_y_min < self.start_y_limit).any())
+                or bool((torch.hypot(.2-radius, goal_y_min) <= min_goal_distance).any())):
+            raise ValueError('V6 start/goal domains cannot support the requested commands')
+        target = self.bounds.new_empty(len(ids), 2)
+        goal = torch.empty_like(target)
+        pending = torch.arange(len(ids), device=ids.device)
+        rounds = 0
+        while len(pending):
+            selected = ids[pending]
+            self.target_yaw[selected] = 2*math.pi*torch.rand(len(selected), device=ids.device, generator=generator)-math.pi
+            lower, upper = self.spawn_bounds(selected, edge_clearance)
+            goal_lower, goal_upper = self.workspace_bounds(selected, edge_clearance)
+            draws = torch.rand((len(selected), 4), device=ids.device, generator=generator)
+            start = lower+draws[:, :2]*(upper-lower)
+            end, valid = sample_wide_goals(start, goal_lower, goal_upper, min_goal_distance,
+                draws[:, 2], draws[:, 3], max_goal_distance, return_valid=True)
+            target[pending[valid]], goal[pending[valid]] = start[valid], end[valid]
+            pending = pending[~valid]
+            rounds += 1
+            if len(pending) and rounds % 32 == 0:
+                print(f'[GoalSpawn-v6] Resampling {len(pending)} goal boundary cases '
+                      f'(round {rounds})', flush=True)
+        return target, goal
+
+
 def _shared_hand_frame(env, ids, default_local, base_pos, base_quat, shelf_pos, shelf_quat):
     """Return a shareable frame, or None when robot/shelf clones differ."""
     from isaaclab.utils.math import quat_apply_inverse, quat_conjugate, quat_mul

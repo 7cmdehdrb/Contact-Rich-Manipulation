@@ -122,3 +122,20 @@ class ProfRevisionContactAlignedState(ProfRevisionPrecisionState):
         # cannot be compared to the mean planar resultant: contacts can cancel.
         # A zero resultant has zero alignment via the parent's safe division.
         return contact & valid & (distance > 1e-12)
+
+
+class ProfFinalGoalSpawnV6State(ProfRevisionContactAlignedState):
+    """V6 angular sharpening; retain raw alignment and all contact accounting."""
+
+    def __init__(self, *args, alignment_power=8., **kwargs):
+        if not math.isfinite(alignment_power) or alignment_power < 1.:
+            raise ValueError('V6 alignment power must be finite and at least one')
+        super().__init__(*args, **kwargs)
+        self.alignment_power = alignment_power
+
+    def finish(self, center, goal, mean_force, contact, valid, hand, near_radius):
+        super().finish(center, goal, mean_force, contact, valid, hand, near_radius)
+        self.effective_alignment.copy_(1.-self.force_influence
+            + self.force_influence*self.alignment.pow(self.alignment_power))
+        gate = self.contact_recognized & contact & valid
+        self.precision_positive.copy_(self.weighted_delta.clamp_min(0.) * gate * self.effective_alignment)
