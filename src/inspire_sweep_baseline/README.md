@@ -1,5 +1,7 @@
 # Inspire Sweep Baseline
 
+2026-12-11: **GoalSpawn-v6-test-v1/v2** 추가. v6 직접 상속·동일 과업이며 `-test-v1`은 장애물 Flatten을 직접 전달해 head284D, `-test-v2`는 176→128→64→32→16 차원을 유지하고 세 ReLU를 LeakyReLU(.01)로 바꾼다. [전체 task ID·실행·진단·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-11_goal_spawn_v6_encoder_tests.md).
+
 2026-12-07: **GoalSpawn-v6 목표 경계 완화 반영**. v5 직접 상속, 시작 S 중심 Y ±35cm 고정, S/G 외접원 선반 내부, G의 추가 Y 여유 제거, 방향 완화3→1cm·각도8제곱을 적용했다. v6 GPU aggregate pair 버퍼4M을 유지한2,048환경 공식 학습12회 평균7.7125초/최대8.32초로 전 반복10초 미만이다(직전 평균7.7417초). 관측·행동·PPO 학습량은 유지하며 Actor/Critic·양쪽 encoder 갱신을 검증했다. [환경 계약·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V6_ENVIRONMENT.md).
 
 ```powershell

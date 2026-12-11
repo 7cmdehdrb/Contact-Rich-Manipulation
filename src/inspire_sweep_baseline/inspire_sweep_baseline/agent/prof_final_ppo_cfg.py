@@ -124,6 +124,35 @@ class ProfFinalGoalSpawnV6PPORunnerCfg(ProfFinalGoalSpawnV5PPORunnerCfg):
 
 
 @configclass
+class ProfFinalFlattenModelCfg(RslRlMLPModelCfg):
+    class_name = 'inspire_sweep_baseline.agent.prof_final_models:ProfFinalFlattenModel'
+    hidden_dims = [256, 128, 64]
+    activation = 'elu'
+    obs_normalization = False
+
+
+@configclass
+class ProfFinalLeakyModelCfg(ProfFinalModelCfg):
+    # RSL-RL resolves lrelu to nn.LeakyReLU(negative_slope=0.01).
+    # Keep every width unchanged to isolate the activation intervention.
+    encoder_activation = 'lrelu'
+
+
+@configclass
+class ProfFinalGoalSpawnV6TestV1PPORunnerCfg(ProfFinalGoalSpawnV6PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_v6-test-v1'
+    actor = ProfFinalFlattenModelCfg(distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0))
+    critic = ProfFinalFlattenModelCfg()
+
+
+@configclass
+class ProfFinalGoalSpawnV6TestV2PPORunnerCfg(ProfFinalGoalSpawnV6PPORunnerCfg):
+    experiment_name = 'inspire_sweep_prof_final_goal_spawn_v6-test-v2'
+    actor = ProfFinalLeakyModelCfg(distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0))
+    critic = ProfFinalLeakyModelCfg()
+
+
+@configclass
 class ProfFinalGoalSpawnV3WoFTPPORunnerCfg(ProfFinalGoalSpawnV3PPORunnerCfg):
     experiment_name = 'inspire_sweep_prof_final_goal_spawn_woft_v3'
 

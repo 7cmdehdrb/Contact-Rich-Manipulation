@@ -412,6 +412,16 @@ class ProfFinalGoalSpawnV6EnvCfg(ProfFinalGoalSpawnV5EnvCfg):
 
 
 @configclass
+class ProfFinalGoalSpawnV6TestV1EnvCfg(ProfFinalGoalSpawnV6EnvCfg):
+    """V6 task unchanged; the runner supplies flattened obstacle observations."""
+
+
+@configclass
+class ProfFinalGoalSpawnV6TestV2EnvCfg(ProfFinalGoalSpawnV6EnvCfg):
+    """V6 task unchanged; the runner uses LeakyReLU obstacle encoders."""
+
+
+@configclass
 class ProfFinalGoalSpawnV5WoFTEnvCfg(ProfFinalGoalSpawnV5EnvCfg):
     """V5 with only the six F/T inputs removed from Actor and Critic."""
 

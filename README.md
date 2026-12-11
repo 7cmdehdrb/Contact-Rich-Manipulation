@@ -124,3 +124,6 @@ env -u PYTHONPATH -u ROS_PACKAGE_PATH -u AMENT_PREFIX_PATH \
 
 다른 컴퓨터에서는 해당 Isaac Lab Python 경로로 바꾼다. CPU·정적 자산 테스트와
 Isaac Sim에서의 실제 학습·재생 검증은 구분해 기록한다.
+
+
+[링크](example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_REVISION_FAMILY.md)

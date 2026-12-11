@@ -93,6 +93,37 @@ class ProfFinalModel(MLPModel):
         return _ExportProfFinalModel(self, verbose=verbose)
 
 
+class ProfFinalFlattenObstacleEncoder(nn.Module):
+    """Preserve all 176 valid-slot values without trainable compression."""
+
+    def forward(self, obstacles: torch.Tensor) -> torch.Tensor:
+        rows = obstacles.unflatten(-1, (16, 11))
+        rows = torch.where(rows[..., :1] > 0.5, rows, torch.zeros_like(rows))
+        return rows.flatten(start_dim=-2)
+
+
+class ProfFinalFlattenModel(ProfFinalModel):
+    """V6 test-v1: direct108 + masked, flattened OBB176 = 284D head input."""
+
+    def __init__(
+        self, obs: TensorDict, obs_groups: dict[str, list[str]], obs_set: str,
+        output_dim: int, hidden_dims=(256, 128, 64), activation="elu",
+        obs_normalization=False, distribution_cfg=None,
+    ):
+        if obs_set not in ("actor", "critic"):
+            raise ValueError("Prof Final observation set must be actor or critic")
+        self.obstacle_group = self.observation_groups[obs_set][1]
+        self.obstacle_observation_slots = 16
+        self.embedding_dim = 176
+        # Reuse V6's observation validation, concatenation and export protocol.
+        # Initialize the head at its actual input width; there is no encoder MLP.
+        MLPModel.__init__(
+            self, obs, obs_groups, obs_set, output_dim, hidden_dims, activation,
+            obs_normalization, distribution_cfg,
+        )
+        self.obstacle_encoder = ProfFinalFlattenObstacleEncoder()
+
+
 class _ExportProfFinalModel(nn.Module):
     """Export the configured policy inputs plus the 176D initial obstacle OBBs."""
 
