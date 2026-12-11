@@ -1,0 +1,193 @@
+"""V7 direction boundaries, observable-center alignment, and fused geometry."""
+import importlib
+import math
+from types import SimpleNamespace
+
+import pytest
+import torch
+
+
+def module(name):
+    return importlib.import_module('_baseline_cpu_pkg.mdp.common.'+name)
+
+
+@pytest.mark.parametrize('angle,rear', [(-180, True), (-165, True), (-164.99, False),
+    (-15, False), (-.000001, False), (0, False), (.000001, False), (15, False),
+    (164.99, False), (165, True), (180, True)])
+def test_negative_x_closed_sector(load_mdp, angle, rear):
+    m = module('prof_final_spawn_directions')
+    a = math.radians(angle)
+    assert bool(m.negative_x_goal(torch.zeros(1, 2), torch.tensor([[math.cos(a), math.sin(a)]]))) == rear
+
+
+def test_dorsal_and_palm_equal_and_perpendicular_zero(load_mdp):
+    m = module('prof_final_pad_alignment')
+    toward = torch.tensor([[[0., 0., 1.]]]).expand(4, 12, -1)
+    normal = toward.clone()
+    normal[1] *= -1.
+    normal[2] = torch.tensor([1., 0., 0.])
+    normal[3] = 0.
+    torch.testing.assert_close(m.pad_alignment_mean(normal, toward), torch.tensor([1., 1., 0., 0.]))
+    assert torch.equal(m.pad_alignment_mean(normal, torch.zeros_like(toward)), torch.zeros(4))
+
+
+def test_reward_tracks_clean_visible_snapshot_and_ignores_perception_noise(load_mdp):
+    m = module('prof_final_pad_alignment')
+    robot = SimpleNamespace(data=SimpleNamespace(body_link_pos_w=torch.zeros(3, 12, 3),
+        body_link_quat_w=torch.tensor([1., 0., 0., 0.]).expand(3, 12, 4)))
+    env = SimpleNamespace(scene={'robot': robot}, _alignment_pad_ids=torch.arange(12),
+        _alignment_pad_offsets=torch.zeros(12, 3), _obb_target_pos_w=torch.tensor([[0., 0., 1.]]).expand(3, -1).clone(),
+        _perceived_target_pos_w=torch.tensor([[1., 0., 0.]]).expand(3, -1).clone(),
+        _obb_live_pos_w=torch.zeros(3, 3), _formation=torch.full((3,), -1.))
+    m.update_pad_alignment(env, torch.tensor([1]))
+    torch.testing.assert_close(env._formation, torch.tensor([-1., 1., -1.]))
+    env._obb_live_pos_w[:] = 500.
+    env._perceived_target_pos_w[:] = 600.
+    m.update_pad_alignment(env, torch.tensor([1]))
+    assert env._formation[1] == 1.
+    env._obb_target_pos_w[1] = torch.tensor([1., 0., 0.])
+    m.update_pad_alignment(env, torch.tensor([1]))
+    assert env._formation[1] == 0.
+
+
+def test_rear_candidates_use_both_y_sides_and_x_before_center(load_mdp):
+    m = module('prof_revision_initial_pose')
+    n = 128
+    target = torch.tensor([[0., .05, 1.]]).expand(n, -1)
+    goal = torch.tensor([[-.1, .05]]).expand(n, -1)
+    p = dict(initial_x_bounds=(-.2, .3), outside_x_bounds=(.28, .3), front_y_bounds=(-.45, .45),
+             base_front_margin_m=.05, outside_y_min_m=.1, opposite_push_side=True,
+             four_direction_hand_start=True, outside_reference=True, lateral_offset=(.1, .18))
+    xy = m.hand_start_candidates(torch.full((n,), .6), torch.zeros(n, dtype=torch.bool),
+        torch.Generator().manual_seed(42), p, 8, target=target, goal=goal)
+    assert (xy[..., 0] < target[:, None, 0]).all()
+    assert (xy[..., 1] > .05).any() and (xy[..., 1] < .05).any()
+
+
+def test_direction_rule_uses_eef_x_not_whole_hand_x_gap(load_mdp):
+    m = module('prof_final_spawn_directions')
+    eef = torch.tensor([[-.001, .2], [-.001, -.2], [.001, 0.]])
+    center, half = torch.zeros(3, 3), torch.full((3, 3), .04)
+    goal = torch.tensor([[-.1, 0.]]).expand(3, -1)
+    assert m.direction_start_valid(eef, eef-.1, eef+.1, center, half, goal).tolist() == [True, True, False]
+
+
+def test_fused_circle_packing_matches_torch_reference(load_mdp):
+    m = module('prof_final_goal_spawn_layout')
+    n = 16
+    bounds = torch.zeros(n, 17, 2, 3)
+    bounds[..., 0, :] = torch.tensor([-.025, -.045, 0.])
+    bounds[..., 1, :] = torch.tensor([.035, .055, .09])
+    layout = m.GoalSpawnV7Layout(bounds, torch.full((n, 17), 1.05), spawn_extra_inset=0.)
+    rng = torch.Generator().manual_seed(137)
+    start = torch.rand(n, 2, generator=rng)*torch.tensor([.1, .4])
+    goal = start+torch.tensor([-.05, .07])
+    reservation = dict(eef=start+torch.tensor([.1, -.15]), hand_center=start+torch.tensor([.1, -.15]),
+        hand_half=torch.tensor([[.045, .065]]).expand(n, -1), robot_low=torch.full((n, 2, 2), .15),
+        robot_high=torch.full((n, 2, 2), .19), robot_enabled=torch.ones(n, 2, dtype=torch.bool))
+    layout.hand_reservation = reservation
+    points = torch.rand(512, 2, generator=rng)*torch.tensor([.4, 1.])-torch.tensor([.2, .5])
+    requested = torch.arange(n)%7
+    selected = torch.arange(1, 7).expand(n, -1)
+    centers, active, complete = m.pack_circles(points, start, goal, layout.radius, layout.expanded,
+        requested, selected, reservation, layout.cell_margin)
+    border = torch.minimum(.2-points[:, 0].abs(), .5-points[:, 1].abs())
+    tr = layout.expanded[:, 0]
+    red = layout.obstacle_distance(points, start, goal, tr, torch.arange(n))-tr[:, None]
+    ref = torch.zeros_like(centers)
+    ref[:, 0] = start
+    mask = torch.zeros_like(active)
+    mask[:, 0] = True
+    done = torch.ones(n, dtype=torch.bool)
+    rows = torch.arange(n)
+    for k in range(6):
+        slot = selected[:, k]
+        r = layout.radius[rows, slot]
+        valid = (border >= r[:, None]) & (red >= .5*r[:, None])
+        for j in range(k+1):
+            prev = torch.zeros_like(slot) if j == 0 else selected[:, j-1]
+            distance = (points[None]-ref[rows, prev, None]).norm(dim=-1)
+            required = layout.expanded[rows, slot]+layout.expanded[rows, prev]+layout.cell_margin
+            valid &= ~mask[rows, prev, None] | (distance >= required[:, None])
+        needed = k < requested
+        found = valid.any(-1) & needed & done
+        ref[rows, slot] = points[valid.long().argmax(-1)]
+        mask[rows, slot] = found
+        done &= found | ~needed
+    assert torch.equal(active, mask)
+    assert torch.equal(complete, done)
+    torch.testing.assert_close(centers[active], ref[mask], atol=0., rtol=0.)
+    # Exhausting every candidate is an ordinary failed row, never an exception.
+    _, _, empty_done = m.pack_circles(points[:1]*0., start, goal, layout.radius, layout.expanded,
+        torch.full((n,), 6), selected, reservation, layout.cell_margin)
+    assert not empty_done.any()
+    if torch.cuda.is_available():
+        cuda = m.pack_circles(*(x.cuda() for x in (points, start, goal, layout.radius, layout.expanded,
+            requested, selected)), {k:v.cuda() for k,v in reservation.items()}, layout.cell_margin)
+        assert torch.equal(cuda[1].cpu(), active) and torch.equal(cuda[2].cpu(), complete)
+        torch.testing.assert_close(cuda[0].cpu()[active], centers[active], atol=0., rtol=0.)
+
+
+@pytest.mark.parametrize('failure', ['hand', 'packing'])
+def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_mdp, monkeypatch, failure):
+    m = module('prof_final_revision_spawn')
+    calls, packed = [], []
+    class Layout:
+        spawn_z = torch.ones(2, 17)
+        target_yaw = torch.zeros(2)
+        hand_reservation = None
+        last_visibility_rejections = torch.tensor(0)
+        def sample_commands(self, ids, generator, **kwargs):
+            return torch.zeros(len(ids), 2), torch.tensor([[-.1, 0.]]).expand(len(ids), -1).clone()
+        def pack(self, ids, generator, target, goal, requested, selected, yaw, *args):
+            packed.append(ids.clone())
+            done = torch.ones(len(ids), dtype=torch.bool)
+            if failure == 'packing' and len(packed) <= 40:
+                done[ids == 0] = False
+            return torch.zeros(len(ids), 17, 3), torch.zeros(len(ids), 17), torch.ones(len(ids), 17, dtype=torch.bool), done
+    def selector(env, ids, *args, **kwargs):
+        calls.append(ids.clone())
+        # Negative-X retries must never switch to the impossible exterior band.
+        assert not args[-2].any()
+        done = torch.ones(len(ids), dtype=torch.bool)
+        if failure == 'hand' and len(calls) <= 40:
+            done[ids == 0] = False
+        pose = dict(complete=done, tested=0, reused=0, cached_rows=torch.zeros(len(ids), dtype=torch.bool),
+                    pose=torch.zeros(len(ids), 3), angles=torch.zeros(len(ids), 6),
+                    pe=torch.zeros(len(ids)), re=torch.zeros(len(ids)), condition=torch.ones(len(ids)))
+        return pose, {'eef':torch.zeros(len(ids), 2)}
+    monkeypatch.setattr(m, '_select_shared_hand_start', selector)
+    env = SimpleNamespace(_fast_layout=Layout(), _revision_layout_rng=torch.Generator().manual_seed(42),
+        _goal_reset_rng=torch.Generator().manual_seed(137), num_envs=2,
+        cfg=SimpleNamespace(obb_minimum_width=.02, obb_minimum_ratio=.2))
+    values = [torch.zeros(2, 3), torch.zeros(2, 3), torch.zeros(2, 4),
+              torch.zeros(2, 3), torch.zeros(2, 4), torch.zeros(2, 4)]
+    result = m.sample_revision_spawn_scene(env, torch.arange(2), *values,
+        dict(outside_fraction=.2, four_direction_hand_start=True), {})
+    assert len(calls) == 41
+    assert calls[0].tolist() == [0, 1] and all(x.tolist() == [0] for x in calls[1:])
+    assert env._initial_pose_metrics['Reset/hand_scene_rounds'] == 41
+    assert env._fast_layout.hand_reservation is None
+    assert len(result) == 9
+
+
+def test_v7_goal_ray_failures_retry_only_the_failed_row(load_mdp, monkeypatch):
+    base = module('prof_final_revision_spawn')
+    m = module('prof_final_goal_spawn_layout')
+    original = base.sample_wide_goals
+    calls = []
+    def delayed(start, *args, **kwargs):
+        calls.append(len(start))
+        goal, valid = original(start, *args, **kwargs)
+        if len(calls) <= 40:
+            valid[0] = False
+        return goal, valid
+    monkeypatch.setattr(base, 'sample_wide_goals', delayed)
+    bounds = torch.zeros(4, 17, 2, 3)
+    bounds[..., 0, :] = torch.tensor([-.025, -.045, 0.])
+    bounds[..., 1, :] = torch.tensor([.035, .055, .09])
+    layout = m.GoalSpawnV7Layout(bounds, torch.ones(4, 17), spawn_extra_inset=0.)
+    start, goal = layout.sample_commands(torch.arange(4), torch.Generator().manual_seed(42))
+    assert calls == [4]+[1]*40
+    distance = (goal-start).norm(dim=-1)
+    assert ((distance >= .05-1.e-6) & (distance <= .15+1.e-6)).all()

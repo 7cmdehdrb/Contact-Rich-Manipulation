@@ -159,3 +159,98 @@ def test_invalid_noise_parameters_rejected(load_mdp, noise):
     with pytest.raises(ValueError):
         _module().perturb_upright_obb(torch.zeros(1, 3), torch.tensor([[1., 0., 0., 0.]]),
                                     torch.ones(1, 3), torch.Generator(), **noise)
+
+
+def test_v7_slots_sort_y_ascending_with_holes_empty_and_full(load_mdp):
+    m = _module()
+    y = torch.tensor([[.2, -.3, -.9, .1, -.3]]).expand(3, -1)
+    valid = torch.tensor([[1, 1, 0, 1, 1], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1]], dtype=torch.bool)
+    order, mask = m.obstacle_slot_order(y, valid, torch.Generator(), 0., 0.)
+    assert order[0].tolist() == [1, 4, 3, 0, 2]  # Stable tie; invalid -0.9 is last.
+    assert mask.tolist() == [[1, 1, 1, 1, 0], [0]*5, [1]*5]
+    sorted_y = y.gather(1, order)
+    assert (sorted_y[2, 1:] >= sorted_y[2, :-1]).all()
+
+
+def test_v7_middle_dropout_compacts_before_adjacent_swaps(load_mdp, monkeypatch):
+    m = _module()
+    y = torch.tensor([[.3, -.2, .1, -.4, 0.]])
+    valid = torch.tensor([[1, 1, 1, 1, 0]], dtype=torch.bool)
+    draws = iter([torch.tensor([[.9, .001, .9, .9, .001]]),  # Drop sorted slot1 only.
+                  torch.tensor([[.001, .9, .001, .001]])])  # Swap first occupied pair only.
+    monkeypatch.setattr(m.torch, 'rand', lambda *args, **kwargs: next(draws))
+    order, mask = m.obstacle_slot_order(y, valid, torch.Generator())
+    assert order[0, :3].tolist() == [2, 3, 0]
+    assert mask.tolist() == [[1, 1, 1, 0, 0]]
+
+
+def test_v7_slot_probabilities_and_repeat_seed(load_mdp):
+    m = _module()
+    count = 40000
+    y = torch.tensor([[-.2, .2]]).expand(count, -1)
+    valid = torch.ones_like(y, dtype=torch.bool)
+    def sample():
+        return m.obstacle_slot_order(y, valid, torch.Generator().manual_seed(431))
+    order, mask = sample()
+    assert .009 < float((~mask).float().mean()) < .011
+    both = mask.all(-1)
+    assert .0085 < float((order[both, 0] == 1).float().mean()) < .0115
+    assert not ((~mask[:, :-1]) & mask[:, 1:]).any()
+    for first, repeat in zip((order, mask), sample()):
+        assert torch.equal(first, repeat)
+    _, dropped = m.obstacle_slot_order(y[:2], valid[:2], torch.Generator(), 1., 1.)
+    assert not dropped.any()
+
+
+def test_v7_base_sort_frozen_eef_rows_and_partial_reset(load_mdp, tensor_math):
+    m = _module()
+    env = _environment(tensor_math)
+    m.cache_perceived_obbs(env, torch.arange(4))
+    env._obb_sources = torch.arange(16).expand(4, -1).clone()
+    robot = env.scene['robot'].data
+    # Arbitrary root rotation/translation: world/EEF Y sorting must fail this fixture.
+    local = torch.zeros(4, 16, 3)
+    local[..., 1] = torch.arange(16).flip(0)*.05
+    roots = robot.root_quat_w[:, None].expand(-1, 16, -1)
+    env._perceived_obstacle_pos_w[:] = robot.root_pos_w[:, None]+tensor_math.quat_apply(roots, local)
+    truth = {k:v.clone() for k,v in vars(env).items() if k.startswith('_obb')}
+    perceived = env._perceived_obstacle_pos_w.clone()
+    m.cache_obstacle_slots(env, torch.arange(4), 0., 0.)
+    assert env._obstacle_slot_order[0, :8].tolist() == list(range(14, -1, -2))
+    first = m.ordered_obstacle_obbs_in_eef(env).reshape(4, 16, 11)
+    assert first[..., 0].tolist() == [[1]*8+[0]*8]*4
+    assert not first[:, 8:].any()
+    rows = torch.arange(4)[:, None]
+    expected = env._perceived_obstacle_pos_w[rows, env._obstacle_slot_order]
+    torch.testing.assert_close(first[:, :8, 1:4], expected[:, :8])
+    rng_state = env._prof_final_obb_perception_rng.get_state().clone()
+    env.scene['ee_frame'].data.target_pos_w[:, 0, 0] += .1
+    moved = m.ordered_obstacle_obbs_in_eef(env).reshape(4, 16, 11)
+    torch.testing.assert_close(moved[:, :8, 1], first[:, :8, 1]-.1)
+    assert torch.equal(env._prof_final_obb_perception_rng.get_state(), rng_state)
+    order_before, mask_before = env._obstacle_slot_order.clone(), env._obstacle_slot_valid.clone()
+    m.cache_obstacle_slots(env, torch.tensor([1]), 0., 1.)
+    assert not m.ordered_obstacle_obbs_in_eef(env).reshape(4, 16, 11)[1].any()
+    assert torch.equal(order_before[[0, 2, 3]], env._obstacle_slot_order[[0, 2, 3]])
+    assert torch.equal(mask_before[[0, 2, 3]], env._obstacle_slot_valid[[0, 2, 3]])
+    assert torch.equal(perceived, env._perceived_obstacle_pos_w)
+    for key, value in truth.items():
+        assert torch.equal(value, getattr(env, key))
+
+
+def test_v7_manager_dimension_probe_before_first_reset(load_mdp, tensor_math):
+    env = _environment(tensor_math)
+    env._obb_valid.zero_()
+    assert not hasattr(env, '_perceived_obstacle_pos_w')
+    result = _module().ordered_obstacle_obbs_in_eef(env)
+    assert result.shape == (4, 176)
+    assert not result.any()
+    assert not hasattr(env, '_prof_final_obb_perception_rng')
+
+
+@pytest.mark.parametrize('probability', [-.01, 1.01, float('nan'), float('inf')])
+def test_v7_rejects_invalid_slot_probabilities(load_mdp, probability):
+    for swap, dropout in ((probability, .01), (.01, probability)):
+        with pytest.raises(ValueError):
+            _module().obstacle_slot_order(torch.zeros(1, 16), torch.ones(1, 16, dtype=torch.bool),
+                                         torch.Generator(), swap, dropout)

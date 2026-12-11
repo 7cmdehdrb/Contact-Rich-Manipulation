@@ -211,6 +211,14 @@ def hand_start_candidates(base_x, outside, generator, params, count=8, *, target
         upper = torch.where(goal[:, 1] <= target[:, 1], target.new_full((len(target),), y[1]-.001),
                             target[:, 1].clamp_max(y[1]-.001))
         inside_y = lower[:, None]+draw[..., 1]*(upper-lower)[:, None]
+    if params.get('four_direction_hand_start', False):
+        from .prof_final_spawn_directions import negative_x_goal
+        rear = negative_x_goal(target, goal)
+        rear_high = torch.minimum(high_x, target[:, 0]-1.e-6)
+        rear_x = low_x[:, None]+draw[..., 0]*(rear_high-low_x)[:, None]
+        free_y = y[0]+.001+draw[..., 1]*(y[1]-y[0]-.002)
+        x = torch.where(rear[:, None], rear_x, x)
+        inside_y = torch.where(rear[:, None], free_y, inside_y)
     return torch.stack((x, torch.where(outside[:, None], outside_y, inside_y)), -1)
 
 
@@ -312,8 +320,10 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
         pids = ids[pending]
         def expand(t):
             return t[pending, None].expand(-1, k, *t.shape[1:]).flatten(0, 1).contiguous()
+        center_rule = params.get('four_direction_hand_start', False)
         xy = hand_start_candidates(base_local[pending, 0], outside[pending], rng, params, k,
-                                   target=target[pending], goal=goal[pending])
+            target=target_center[pending] if center_rule else target[pending],
+            goal=goal[pending]+offset[pending, :2] if center_rule else goal[pending])
         poses = default_local[pending, None].expand(-1, k, -1).clone()
         poses[..., :2] = xy
         poses[..., 2] += (2*torch.rand((len(pending), k), device=target.device, generator=rng)-1)*params['height_jitter']
@@ -339,7 +349,11 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
                  & (hand_low[:, 0] >= -.195))
         exterior = ~expand(outside) | (hand_low[:, 0] >= .205)
         valid &= quality & tilt & self_clear & clear & lane & front & exterior & shelf_transit
-        if params.get('opposite_push_side', False):
+        if params.get('four_direction_hand_start', False):
+            from .prof_final_spawn_directions import direction_start_valid
+            valid &= direction_start_valid(poses.flatten(0, 1), hand_low, hand_high,
+                expand(target_center), expand(half), expand(goal+offset[:, :2]))
+        elif params.get('opposite_push_side', False):
             valid &= opposite_push_side_clearance(hand_low, hand_high, expand(target_center),
                 expand(half), expand(goal+offset[:, :2])) >= .003
         valid = valid.view(-1, k)

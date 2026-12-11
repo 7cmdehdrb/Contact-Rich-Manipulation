@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+2026-12-11: **After-Final-v0 (기존 GoalSpawn-v7) 독립 CFG** 추가. `envs/prof_final_goal_spawn_envs.py`에서 직접 구성한다. 지정 HTML의4방향 시작,관측 OBB 중심에 대한12패드 cos² 평균(weight0.85),장애물 힘/변위 weight3배(직전2배), V6-test-v2의 LeakyReLU(.01) 인코더를 적용한다. 후속 장애물 슬롯은 BASE Y 오름차순으로 정렬하며 누락/인접 교환을 각각1%로 적용하고 빈 슬롯은 뒤에0으로 유지한다. [환경·실행 계약](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md) · [실제 학습·실패 주입 검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-11_goal_spawn_v7_implementation.md). 최종 학습 ID는 `Inspire-Sweep-After-Final-v0`,experiment는 `inspire_sweep_after_final_v0`이며 슬롯 초과는 작은 visible OBB 부피부터 제외한다. 최종GPU2048환경8회 평균7.52초/최대8.50초(권장7초 미달),회귀167개·native 검증 통과.
+
+```bash
+python src/inspire_sweep_baseline/scripts/train.py --task Inspire-Sweep-After-Final-v0 --num_envs 2048 --headless
+```
+
 2026-12-11: **GoalSpawn-v6-test-v1/v2** 추가. v6 직접 상속·동일 과업이며 `-test-v1`은 장애물 Flatten을 직접 전달해 head284D, `-test-v2`는 176→128→64→32→16 차원을 유지하고 세 ReLU를 LeakyReLU(.01)로 바꾼다. [전체 task ID·실행·진단·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-11_goal_spawn_v6_encoder_tests.md).
 
 2026-12-07: **GoalSpawn-v6 목표 경계 완화 반영**. v5 직접 상속, 시작 S 중심 Y ±35cm 고정, S/G 외접원 선반 내부, G의 추가 Y 여유 제거, 방향 완화3→1cm·각도8제곱을 적용했다. v6 GPU aggregate pair 버퍼4M을 유지한2,048환경 공식 학습12회 평균7.7125초/최대8.32초로 전 반복10초 미만이다(직전 평균7.7417초). 관측·행동·PPO 학습량은 유지하며 Actor/Critic·양쪽 encoder 갱신을 검증했다. [환경 계약·검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V6_ENVIRONMENT.md).

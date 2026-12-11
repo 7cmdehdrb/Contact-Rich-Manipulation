@@ -267,7 +267,10 @@ def _shared_hand_eligible(env, ids, bank, target, goal, yaw, params, exterior):
     eef = bank['pose']['pose'][choices].flatten(0, 1)
     valid &= swept_hand_shelf_clear(hand_low, hand_high, eef,
         center[:, :2], end, model.shelf_low, model.shelf_high)
-    if params.get('opposite_push_side', False):
+    if params.get('four_direction_hand_start', False):
+        from .prof_final_spawn_directions import direction_start_valid
+        valid &= direction_start_valid(eef, hand_low, hand_high, center, half, end)
+    elif params.get('opposite_push_side', False):
         valid &= opposite_push_side_clearance(hand_low, hand_high, center, half, end) >= .003
     if exterior and params.get('outside_reference', False):
         valid &= reference_outside_valid(bank['pose']['pose'][choices], target, goal, params).flatten()
@@ -385,6 +388,10 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     selected = torch.rand((n, 16), device=ids.device, generator=rng).argsort(-1)[:, :6]+1
     obstacle_yaw = torch.rand((n, 6), device=ids.device, generator=rng)*2*math.pi-math.pi
     outside = torch.rand(n, device=ids.device, generator=env._goal_reset_rng) < params['outside_fraction']
+    four_way = params.get('four_direction_hand_start', False)
+    if four_way:
+        from .prof_final_spawn_directions import negative_x_goal
+        outside &= ~negative_x_goal(target, goal)
     local = default_local.new_zeros(n, 17, 3)
     yaw = default_local.new_zeros(n, 17)
     active = torch.zeros((n, 17), device=ids.device, dtype=torch.bool)
@@ -427,10 +434,14 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
             rounds += 1
             if len(pending):
                 fallback = pending[~outside[pending]]
+                if four_way:
+                    fallback = fallback[~negative_x_goal(target[fallback], goal[fallback])]
                 outside[fallback] = True
                 fallbacks += len(fallback)
                 if rounds % 2 == 0:
                     target[pending], goal[pending] = layout.sample_commands(ids[pending], rng, **command_params)
+                    if four_way:
+                        outside[pending] &= ~negative_x_goal(target[pending], goal[pending])
                     resamples += len(pending)
                 if rounds % 32 == 0:
                     print(f'[GoalSpawn-v5] Searching fresh scenes for {len(pending)} rows (round {rounds})', flush=True)

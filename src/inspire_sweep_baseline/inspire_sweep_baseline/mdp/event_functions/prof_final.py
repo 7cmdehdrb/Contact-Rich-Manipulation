@@ -57,7 +57,9 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
                           observation_noise=.01, visibility_threshold=.35,
                           visibility_flip_probability=.01, observation_swap_probability=.1,
                           position_std_m=.003, size_std_fraction=.03, angle_std_deg=2.,
-                          support_std_m=.0003, scene_sampler=None, retry_occluded_target=False):
+                          support_std_m=.0003, scene_sampler=None, retry_occluded_target=False,
+                          obstacle_slot_swap_probability=None, obstacle_slot_dropout_probability=None,
+                          scene_observer=None):
     """Fresh goal-conditioned hand/clutter reset, then the parent's perception."""
     from time import perf_counter
     from isaaclab.utils.math import quat_apply_inverse, quat_conjugate, quat_mul
@@ -96,7 +98,7 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
         active = env._active_object_mask[ids]
         try:
             diagnostics = _snapshot(env, ids, local, yaw, active.clone(), shelf, hard=True,
-                                    observer=observe_goal_spawn_batch)
+                                    observer=observe_goal_spawn_batch if scene_observer is None else scene_observer)
             break
         except TargetOccludedError as error:
             if not retry_occluded_target:
@@ -114,6 +116,10 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
             cache_static_local_com(env)
     cache_perceived_obbs(env, ids, position_std_m=position_std_m,
         size_std_fraction=size_std_fraction, angle_std_deg=angle_std_deg, support_std_m=support_std_m)
+    if obstacle_slot_swap_probability is not None:
+        from ..observation_functions.prof_final import cache_obstacle_slots
+        cache_obstacle_slots(env, ids, obstacle_slot_swap_probability,
+                            obstacle_slot_dropout_probability)
     actual = active[:, 1:].sum(-1)
     env._final_actual_population[ids] = actual
     env._reset_diagnostics = {

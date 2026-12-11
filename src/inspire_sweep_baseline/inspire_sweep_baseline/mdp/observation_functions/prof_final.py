@@ -69,3 +69,64 @@ def cache_perceived_obbs(env, ids, **noise):
                    quat_mul(base_quaternion, observed_quaternion_b), observed_size)
         for field, value in zip(('pos_w', 'quat_w', 'size'), sampled):
             getattr(env, f'_perceived_{kind}_{field}')[ids] = value
+
+
+def obstacle_slot_order(y_base, valid, generator, adjacent_swap_probability=.01,
+                        dropout_probability=.01):
+    """Sort reported base Y ascending, drop/compact, then swap occupied neighbors.
+
+    Each visible OBB fragment is one observation slot. Trials are independent
+    per slot (dropout) and adjacent pair (swap), as in Revision's row packer.
+    Later pairs see earlier swaps. Invalid rows always form a suffix.
+    """
+    for value in (adjacent_swap_probability, dropout_probability):
+        if not math.isfinite(value) or not 0. <= value <= 1.:
+            raise ValueError('Obstacle slot probabilities must be in [0, 1]')
+    order = torch.where(valid, y_base, math.inf).argsort(dim=1, stable=True)
+    present = valid.gather(1, order)
+    if dropout_probability:
+        present = present & (torch.rand(present.shape, device=y_base.device,
+                                       generator=generator) >= dropout_probability)
+        compact = (~present).to(torch.int32).argsort(dim=1, stable=True)
+        order, present = order.gather(1, compact), present.gather(1, compact)
+    if adjacent_swap_probability:
+        trials = torch.rand((len(order), max(0, order.shape[1]-1)),
+                            device=y_base.device, generator=generator)
+        for index in range(order.shape[1]-1):
+            swap = present[:, index] & present[:, index+1] & (trials[:, index] < adjacent_swap_probability)
+            left, right = order[:, index].clone(), order[:, index+1].clone()
+            order[:, index] = torch.where(swap, right, left)
+            order[:, index+1] = torch.where(swap, left, right)
+    return order, present
+
+
+def cache_obstacle_slots(env, ids, adjacent_swap_probability=.01, dropout_probability=.01):
+    """V7 reset-only slot map; preserve physical sources and clean reward OBBs."""
+    if not len(ids):
+        return
+    robot = env.scene['robot'].data
+    positions = env._perceived_obstacle_pos_w[ids]
+    roots = robot.root_quat_w[ids, None].expand(-1, positions.shape[1], -1)
+    y_base = quat_apply_inverse(roots, positions-robot.root_pos_w[ids, None])[..., 1]
+    order, valid = obstacle_slot_order(y_base, env._obb_valid[ids],
+        env._prof_final_obb_perception_rng, adjacent_swap_probability, dropout_probability)
+    if not hasattr(env, '_obstacle_slot_order'):
+        env._obstacle_slot_order = torch.zeros_like(env._obb_valid, dtype=torch.long)
+        env._obstacle_slot_valid = torch.zeros_like(env._obb_valid)
+    env._obstacle_slot_order[ids], env._obstacle_slot_valid[ids] = order, valid
+
+
+def ordered_obstacle_obbs_in_eef(env, perceived=True):
+    """Read frozen V7 slots in the current EEF; unused slots are exactly zero."""
+    if not hasattr(env, '_obstacle_slot_order'):
+        # ObservationManager probes dimensions before the first scene reset.
+        # No detector snapshot/slot map exists yet; use the initialized GT shape.
+        from .prof_revision import obstacle_obbs_in_eef
+        return obstacle_obbs_in_eef(env, perceived=perceived)
+    from ..common.prof_revision_geometry import obb_in_eef
+    prefix = '_perceived' if perceived else '_obb'
+    boxes = obb_in_eef(env, *(getattr(env, f'{prefix}_obstacle_{field}')
+                             for field in ('pos_w', 'quat_w', 'size')))
+    boxes = boxes.gather(1, env._obstacle_slot_order[..., None].expand(-1, -1, 10))
+    mask = env._obstacle_slot_valid[..., None]
+    return torch.cat((mask.to(boxes.dtype), torch.where(mask, boxes, 0.)), -1).flatten(1)

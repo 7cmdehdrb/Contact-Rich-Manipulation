@@ -74,7 +74,10 @@ def update_geometry(env, ids=None, target_index=0):
     local = quat_apply_inverse(rotation[:, None].expand(-1, 5, -1), finger-center[:, None])
     gaps = (local.abs()-env._obb_target_size[rows, None]*.5).clamp_min(0.).norm(dim=-1)
     env._finger_gaps[rows] = gaps
-    if getattr(env.cfg, 'formation_mode', None) == 'distance_angle_sum':
+    if getattr(env.cfg, 'formation_mode', None) == 'pad_alignment_mean':
+        from .prof_final_pad_alignment import update_pad_alignment
+        update_pad_alignment(env, rows)
+    elif getattr(env.cfg, 'formation_mode', None) == 'distance_angle_sum':
         # relative_quat remains wxyz; the stored observation uses xyzw.
         pad_z = torch.zeros_like(relative_pos)
         pad_z[..., 2] = 1.
