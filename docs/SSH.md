@@ -48,7 +48,7 @@ python3 src/inspire_sweep_baseline/scripts/download_training_logs.py --host <YOU
 
 
 
-python3 src/inspire_sweep_baseline/scripts/download_training_logs.py --host irol@192.168.0.250 --remote-dir '~/Contact-Rich-Manipulation/logs/rsl_rl/inspire_sweep_prof_revision_v0_3_3_ik_v1'
+python3 src/inspire_sweep_baseline/scripts/download_training_logs.py --host irol@192.168.0.250 --remote-dir '~/Contact-Rich-Manipulation/logs/rsl_rl/inspire_sweep_prof_final_goal_spawn_v6'
 
 python3 src/inspire_sweep_baseline/scripts/download_training_logs.py --host min@192.168.0.30 --remote-dir '~/7cmdehdrb/grad/logs/rsl_rl/inspire_sweep_prof_revision_v0_3_4'
 

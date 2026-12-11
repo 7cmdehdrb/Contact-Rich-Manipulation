@@ -1,0 +1,104 @@
+- main [ref=f1e2]:
+  - generic "표시 조건" [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - text: Direction × distance
+      - combobox "Direction × distance" [ref=f1e5]:
+        - option "45° × 3 distance bands" [selected]
+        - option "30° × 20 mm"
+        - option "45° × 20 mm"
+        - option "10° × 10 mm"
+    - generic [ref=f1e6]:
+      - text: Coordinates
+      - combobox "Coordinates" [ref=f1e7]:
+        - option "Direction / distance / count" [selected]
+        - option "Polar / count"
+    - generic [ref=f1e8]:
+      - text: Minimum n
+      - spinbutton "Minimum n" [ref=f1e9]: "1"
+    - generic [ref=f1e10]:
+      - text: Obstacle count
+      - combobox "Obstacle count" [ref=f1e11]:
+        - option "0–12" [selected]
+        - option "0"
+        - option "1"
+        - option "2"
+        - option "3"
+        - option "4"
+        - option "5"
+        - option "6"
+        - option "7"
+        - option "8"
+        - option "9"
+        - option "10"
+        - option "11"
+        - option "12"
+  - paragraph [ref=f1e12]: 13,000 existing episodes · 312 / 312 occupied cells shown · n ≥ 1 · 13,000 episodes shown
+  - generic [ref=f1e13]:
+    - region "3D 성공률" [ref=f1e14]:
+      - heading "Success rate" [level=2] [ref=f1e15]
+      - img "Direction, goal distance and obstacle count, colored by success rate" [ref=f1e16]:
+        - generic:
+          - generic:
+            - img:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: "0"
+                    - generic: "20"
+                    - generic: "40"
+                    - generic: "60"
+                    - generic: "80"
+                    - generic: "100"
+                  - generic: "%"
+            - generic [ref=f1e19]:
+              - generic [ref=f1e21] [cursor=pointer]
+              - generic [ref=f1e24]:
+                - generic [ref=f1e25] [cursor=pointer]
+                - generic [ref=f1e28] [cursor=pointer]
+                - generic [ref=f1e31] [cursor=pointer]
+                - generic [ref=f1e34] [cursor=pointer]
+              - generic [ref=f1e37]:
+                - generic [ref=f1e38] [cursor=pointer]
+                - generic [ref=f1e41] [cursor=pointer]
+    - region "3D XY 오차" [ref=f1e44]:
+      - heading "Mean XY error" [level=2] [ref=f1e45]
+      - img "Direction, goal distance and obstacle count, colored by mean terminal XY error in millimeters" [ref=f1e46]:
+        - generic:
+          - generic:
+            - img:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic: "0"
+                    - generic: "20"
+                    - generic: "40"
+                    - generic: "60"
+                    - generic: "80"
+                    - generic: "100"
+                    - generic: "120"
+                  - generic: mm
+            - generic [ref=f1e49]:
+              - generic [ref=f1e51] [cursor=pointer]
+              - generic [ref=f1e54]:
+                - generic [ref=f1e55] [cursor=pointer]
+                - generic [ref=f1e58] [cursor=pointer]
+                - generic [ref=f1e61] [cursor=pointer]
+                - generic [ref=f1e64] [cursor=pointer]
+              - generic [ref=f1e67]:
+                - generic [ref=f1e68] [cursor=pointer]
+                - generic [ref=f1e71] [cursor=pointer]
+  - paragraph [ref=f1e74]: "거리: 80mm 미만 / 80–110mm / 110mm 이상. 마름모: n<20. 회전·확대 및 점 선택으로 각 구간의 표본 수와 수치를 확인할 수 있습니다. 오차는 실패를 포함합니다."
+  - paragraph [ref=f1e75]:
+    - link "PNG" [ref=f1e76] [cursor=pointer]:
+      - /url: direction_distance_clutter_3d.png
+    - text: ·
+    - link "PDF" [ref=f1e77] [cursor=pointer]:
+      - /url: direction_distance_clutter_3d.pdf
+    - text: ·
+    - link "현재 구간 CSV" [ref=f1e78] [cursor=pointer]:
+      - /url: cells_45deg_3bands.csv
+    - text: ·
+    - link "구간별 표본 수" [ref=f1e79] [cursor=pointer]:
+      - /url: bin_coverage.csv
+  - group [ref=f1e80]:
+    - generic "구간·출처·해석 범위" [ref=f1e81] [cursor=pointer]

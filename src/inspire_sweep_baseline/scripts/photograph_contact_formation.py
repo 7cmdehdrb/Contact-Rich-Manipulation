@@ -2,6 +2,8 @@
 
 Run with Isaac Lab Python. Orbit the viewport and capture it yourself. Use
 --headless --preview-only to write a preview and a reopenable static USD.
+Use --headless --record-video for an open-to-formation animation and final hold.
+Add --backhand for a closed-to-open, negative-cosine illustration instead.
 """
 
 import argparse
@@ -24,13 +26,24 @@ def main():
     parser.add_argument('--preview-only', action='store_true')
     parser.add_argument('--width', type=int, default=1600)
     parser.add_argument('--height', type=int, default=1200)
+    parser.add_argument('--record-video', action='store_true', help='Render open-to-formation motion and then exit.')
+    parser.add_argument('--backhand', action='store_true', help='Record closed-to-open motion with the dorsal side towards the target.')
+    parser.add_argument('--fps', type=int, default=25)
+    parser.add_argument('--close-seconds', type=float, default=4.)
+    parser.add_argument('--hold-seconds', type=float, default=2.)
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
     if not 2. <= args.gap_mm <= 20. or min(args.width, args.height) < 256:
         parser.error('Use gap 2--20 mm and image dimensions >=256.')
     if not 2. <= args.retreat_cm <= 20.:
         parser.error('Use retreat 2--20 cm.')
-    if args.headless and not args.preview_only:
+    if args.record_video and (args.fps < 1 or args.close_seconds <= 0 or args.hold_seconds <= 0):
+        parser.error('Video fps, closing duration and final hold must be positive.')
+    if args.record_video and args.pose.endswith('_far'):
+        parser.error('Video closure uses a near pose; select side_near or top_near.')
+    if args.backhand and (not args.record_video or args.pose != 'side_near'):
+        parser.error('--backhand requires --record-video --pose side_near.')
+    if args.headless and not (args.preview_only or args.record_video):
         parser.error('Use --preview-only with --headless.')
     args.enable_cameras = True
     apply_renderer_compatibility(args)
@@ -45,7 +58,8 @@ def main():
         import isaaclab.sim as sim
         from isaaclab.sensors import Camera, CameraCfg
         from inspire_sweep_baseline.envs.prof_revision_envs import ProfRevisionV0_3_2EnvCfg
-        from inspire_sweep_baseline.assets.robot import _set_world_transform, HAND_JOINT_NAMES
+        from inspire_sweep_baseline.assets.robot import (
+            _set_world_transform, HAND_JOINT_NAMES, HAND_OPEN_TARGETS, HAND_CLOSED_TARGETS)
         from inspire_sweep_baseline.mdp.common.prof_revision_geometry import FINGER_BODIES, distance_angle_formation
 
         source = ProfRevisionV0_3_2EnvCfg()
@@ -140,7 +154,7 @@ def main():
             cylinder_gap = np.linalg.norm(np.stack((np.maximum(radial, 0.),
                 np.maximum(np.abs(local[:, cylinder_axis])-height/2, 0.)), axis=1), axis=1)
             return np.concatenate(((gaps-gap)*100, (cylinder_gap-gap)*70,
-                ((normals-direction)*1.5).ravel(),
+                ((normals-direction)*(8. if args.record_video else 1.5)).ravel(),
                 np.minimum(radial, 0.)*150, (values[12:]-[0., .05, .155])*8))
 
         solutions_by_pose = {}
@@ -277,6 +291,131 @@ def main():
         select_view('Three quarter')
         output = args.output_dir.resolve()
         output.mkdir(parents=True, exist_ok=True)
+        if args.record_video:
+            import imageio.v2 as video_io
+            import hashlib
+
+            final_report = select_pose(args.pose)
+            transform = np.array(final_report['hand_world_transform'])
+            rotation, translation = transform[:3, :3], transform[:3, 3]
+            final_values = np.array([final_report['joint_positions_rad'][name] for name in names])
+            open_values = np.array([HAND_OPEN_TARGETS[name] for name in names])
+            near = solutions_by_pose[args.pose.split('_')[0]].x[12:]
+            start_values = open_values
+            if args.backhand:
+                _, straight_points, straight_normals = fk(open_values)
+                dorsal = -straight_normals[1:].mean(0)
+                dorsal /= np.linalg.norm(dorsal)
+                center_reference = straight_points[1:].mean(0)+dorsal*(radius+.012)
+                back_lower = np.r_[lower[:12], center_reference-[.02, .025, .025]]
+                open_upper = np.minimum(upper[:12], .28)
+                open_upper[:4] = np.minimum(upper[:4], [1.1641, .4, .5, .5])
+                back_upper = np.r_[open_upper, center_reference+[.02, .025, .025]]
+
+                def dorsal_residual(values):
+                    _, pads, pad_normals = fk(values[:12])
+                    towards = values[12:]-pads
+                    towards /= np.linalg.norm(towards, axis=1)[:, None]
+                    # Use an approximate distal-finger back surface for the
+                    # illustrative placement, while arrows remain true +Z normals.
+                    backs = pads-pad_normals*.012
+                    local = backs-values[12:]
+                    radial = np.linalg.norm(local[:, 1:], axis=1)-radius
+                    gap_back = np.linalg.norm(np.stack((np.maximum(radial, 0.),
+                        np.maximum(np.abs(local[:, 0])-height/2, 0.)), axis=1), axis=1)
+                    return np.r_[((pad_normals+towards)*8.).ravel(),
+                        (gap_back[1:]-.001)*100., np.minimum(radial[1:], 0.)*150.,
+                        (values[12:]-center_reference)*20., values[:12]*2.]
+
+                rng = np.random.default_rng(32010)
+                candidates = []
+                for trial in range(8):
+                    initial = back_lower+(.05+.35*rng.random(15))*(back_upper-back_lower)
+                    initial[12:] = center_reference
+                    candidates.append(least_squares(dorsal_residual, initial,
+                        bounds=(back_lower, back_upper), max_nfev=500))
+                solution_back = min(candidates, key=lambda value: np.dot(value.fun, value.fun))
+                final_values, near = solution_back.x[:12], solution_back.x[12:]
+                transform[:3, 3] = center_w-rotation @ near
+                translation = transform[:3, 3]
+                start_values = np.array([HAND_CLOSED_TARGETS[name] for name in names])
+                _, pads, pad_normals = fk(final_values)
+                towards = near-pads
+                towards /= np.linalg.norm(towards, axis=1)[:, None]
+                final_cosines = (pad_normals*towards).sum(-1)
+                final_report.update(joint_positions_rad=dict(zip(names, final_values.tolist())),
+                    hand_world_transform=transform.tolist(),
+                    signed_pad_center_cosines=final_cosines.tolist(),
+                    squared_pad_center_cosines=(final_cosines**2).tolist(),
+                    obb_gaps_m=np.linalg.norm(np.maximum(np.abs(pads-near)-[height/2,radius,radius],0.),axis=1).tolist(),
+                    formation_raw=float(distance_angle_formation(
+                        torch.tensor(np.linalg.norm(np.maximum(np.abs(pads-near)-[height/2,radius,radius],0.),axis=1)[None]),
+                        torch.tensor(pad_normals[None]),torch.tensor((near-pads)[None]),source.formation_distance_scale)[0]),
+                    placement='Dorsal-side illustration using 12mm pad-to-back offset; no contact simulation')
+            direction_curve = UsdGeom.BasisCurves(stage.GetPrimAtPath('/World/Guides/PadNormals'))
+            # Every arrow uses the true +Z pad normal from the current joint FK.
+            # Its direction is never replaced by the vector towards the object.
+            direction_curve.GetCurveVertexCountsAttr().Set([2]*15)
+            direction_curve.GetWidthsAttr().Set([.0011])
+            UsdGeom.Imageable(guide).MakeVisible()
+            opening_frames = args.fps
+            closing_frames = max(2, round(args.close_seconds*args.fps))
+            hold_frames = max(1, round(args.hold_seconds*args.fps))
+            total = opening_frames+closing_frames+hold_frames
+            records = []
+            destination = output/('hand_closed_to_open_backhand.mp4' if args.backhand else 'hand_open_to_formation.mp4')
+            with video_io.get_writer(str(destination), fps=args.fps, codec='libx264',
+                                     quality=9, macro_block_size=1, pixelformat='yuv420p') as writer:
+                for frame in range(total):
+                    u = np.clip((frame-opening_frames)/max(1, closing_frames-1), 0., 1.)
+                    alpha = float(u*u*(3.-2.*u))
+                    values = start_values+(final_values-start_values)*alpha
+                    poses, points, normals = fk(values)
+                    for body, pose in poses.items():
+                        author(body, transform @ pose)
+                    author(root+'axia80_link', transform @ np.array(mount).T)
+                    vertices = []
+                    for point, normal in zip(points, normals):
+                        start = rotation @ point+translation
+                        direction = rotation @ normal
+                        tip = start+direction*.035
+                        auxiliary = np.array([0., 0., 1.]) if abs(direction[2]) < .9 else np.array([0., 1., 0.])
+                        cross = np.cross(direction, auxiliary)
+                        cross /= np.linalg.norm(cross)
+                        vertices.extend([start, tip, tip, tip-direction*.006+cross*.003,
+                                         tip, tip-direction*.006-cross*.003])
+                    direction_curve.GetPointsAttr().Set([Gf.Vec3f(*map(float, p)) for p in vertices])
+                    for _ in range(32 if frame == 0 else 2):
+                        simulation.render()
+                    camera.update(simulation.get_physics_dt(), force_recompute=True)
+                    rgb = camera.data.output['rgb'][0, :, :, :3].cpu().numpy().copy()
+                    if rgb.shape != (args.height, args.width, 3) or rgb.std() < 2:
+                        raise RuntimeError('Invalid video frame '+str(frame))
+                    writer.append_data(rgb)
+                    target_direction = near-points
+                    target_direction /= np.linalg.norm(target_direction, axis=1)[:, None]
+                    cosines = (normals*target_direction).sum(-1)
+                    records.append(dict(frame=frame, alpha=alpha,
+                        signed_pad_center_cosines=cosines.tolist(), joint_positions_rad=values.tolist()))
+                    if frame in (0, opening_frames+closing_frames//2, total-hold_frames):
+                        iio.imwrite(output/(('closed.png' if args.backhand else 'open.png') if frame == 0 else
+                                           ('opening.png' if args.backhand else 'closing.png') if frame < total-hold_frames else 'final.png'), rgb)
+                    if frame % args.fps == 0:
+                        print(f'[Formation video] {frame}/{total}', flush=True)
+            final_report.update(video=destination.name, fps=args.fps, frames=total,
+                opening_seconds=opening_frames/args.fps, closing_seconds=closing_frames/args.fps,
+                initial_hold_seconds=opening_frames/args.fps, movement_seconds=closing_frames/args.fps,
+                initial_pose='closed' if args.backhand else 'open',
+                final_hold_seconds=hold_frames/args.fps, total_seconds=total/args.fps,
+                alignment_residual_weight=8., normal_arrow_length_m=.035,
+                video_sha256=hashlib.sha256(destination.read_bytes()).hexdigest(),
+                backhand=args.backhand,
+                motion=('closed-to-open dorsal-side smoothstep; true +Z arrows point away from target' if args.backhand else
+                        'smoothstep joint interpolation from HAND_OPEN_TARGETS; fixed wrist and target'))
+            (output/'video_metadata.json').write_text(json.dumps(final_report, indent=2)+'\n', encoding='utf-8')
+            (output/'frame_geometry.json').write_text(json.dumps(records, indent=2)+'\n', encoding='utf-8')
+            print('[Formation video] Complete:', destination, flush=True)
+            return
         reports = {}
         for name in ('top_near', 'top_far', 'side_near', 'side_far'):
             reports[name] = select_pose(name)

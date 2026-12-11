@@ -1,0 +1,86 @@
+- main [ref=e2]:
+  - heading "Sequential Sweeping" [level=1] [ref=e3]
+  - article [ref=e4]:
+    - generic [ref=e5]:
+      - heading "Episode 1" [level=2] [ref=e6]
+      - generic [ref=e7]: 2 calls
+    - generic [ref=e8]:
+      - link "Episode 1 배치 확대" [ref=e9] [cursor=pointer]:
+        - /url: episode_01/layout.svg
+        - img "Episode 1의 초기 물체 배치와 호출 순서별 목표" [ref=e10]
+      - generic [ref=e11]:
+        - generic "Episode 1 두 화면 영상" [ref=e12]
+        - group "Episode 1 카메라 시점" [ref=e13]:
+          - button "2 views" [ref=e14] [cursor=pointer]
+          - button "Top Down" [active] [pressed] [ref=e15] [cursor=pointer]
+          - button "High Angle" [ref=e16] [cursor=pointer]
+  - article [ref=e17]:
+    - generic [ref=e18]:
+      - heading "Episode 2" [level=2] [ref=e19]
+      - generic [ref=e20]: 2 calls
+    - generic [ref=e21]:
+      - link "Episode 2 배치 확대" [ref=e22] [cursor=pointer]:
+        - /url: episode_02/layout.svg
+        - img "Episode 2의 초기 물체 배치와 호출 순서별 목표" [ref=e23]
+      - generic [ref=e24]:
+        - generic "Episode 2 두 화면 영상" [ref=e25]
+        - group "Episode 2 카메라 시점" [ref=e26]:
+          - button "2 views" [pressed] [ref=e27] [cursor=pointer]
+          - button "Top Down" [ref=e28] [cursor=pointer]
+          - button "High Angle" [ref=e29] [cursor=pointer]
+  - article [ref=e30]:
+    - generic [ref=e31]:
+      - heading "Episode 3" [level=2] [ref=e32]
+      - generic [ref=e33]: 3 calls
+    - generic [ref=e34]:
+      - link "Episode 3 배치 확대" [ref=e35] [cursor=pointer]:
+        - /url: episode_03/layout.svg
+        - img "Episode 3의 초기 물체 배치와 호출 순서별 목표" [ref=e36]
+      - generic [ref=e37]:
+        - generic "Episode 3 두 화면 영상" [ref=e38]
+        - group "Episode 3 카메라 시점" [ref=e39]:
+          - button "2 views" [pressed] [ref=e40] [cursor=pointer]
+          - button "Top Down" [ref=e41] [cursor=pointer]
+          - button "High Angle" [ref=e42] [cursor=pointer]
+  - article [ref=e43]:
+    - generic [ref=e44]:
+      - heading "Episode 4" [level=2] [ref=e45]
+      - generic [ref=e46]: 3 calls
+    - generic [ref=e47]:
+      - link "Episode 4 배치 확대" [ref=e48] [cursor=pointer]:
+        - /url: episode_04/layout.svg
+        - img "Episode 4의 초기 물체 배치와 호출 순서별 목표" [ref=e49]
+      - generic [ref=e50]:
+        - generic "Episode 4 두 화면 영상" [ref=e51]
+        - group "Episode 4 카메라 시점" [ref=e52]:
+          - button "2 views" [pressed] [ref=e53] [cursor=pointer]
+          - button "Top Down" [ref=e54] [cursor=pointer]
+          - button "High Angle" [ref=e55] [cursor=pointer]
+  - article [ref=e56]:
+    - generic [ref=e57]:
+      - heading "Episode 5" [level=2] [ref=e58]
+      - generic [ref=e59]: 4 calls
+    - generic [ref=e60]:
+      - link "Episode 5 배치 확대" [ref=e61] [cursor=pointer]:
+        - /url: episode_05/layout.svg
+        - img "Episode 5의 초기 물체 배치와 호출 순서별 목표" [ref=e62]
+      - generic [ref=e63]:
+        - generic "Episode 5 두 화면 영상" [ref=e64]
+        - group "Episode 5 카메라 시점" [ref=e65]:
+          - button "2 views" [pressed] [ref=e66] [cursor=pointer]
+          - button "Top Down" [ref=e67] [cursor=pointer]
+          - button "High Angle" [ref=e68] [cursor=pointer]
+  - article [ref=e69]:
+    - generic [ref=e70]:
+      - heading "Episode 6" [level=2] [ref=e71]
+      - generic [ref=e72]: 4 calls
+    - generic [ref=e73]:
+      - link "Episode 6 배치 확대":
+        - /url: episode_06/layout.svg
+        - img "Episode 6의 초기 물체 배치와 호출 순서별 목표"
+      - generic [ref=e74]:
+        - generic "Episode 6 두 화면 영상" [ref=e75]
+        - group "Episode 6 카메라 시점" [ref=e76]:
+          - button "2 views" [pressed] [ref=e77] [cursor=pointer]
+          - button "Top Down" [ref=e78] [cursor=pointer]
+          - button "High Angle" [ref=e79] [cursor=pointer]
