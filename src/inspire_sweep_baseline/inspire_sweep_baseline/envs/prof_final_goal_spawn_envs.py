@@ -235,3 +235,13 @@ class AfterFinalV1TestV0EnvCfg(AfterFinalV1EnvCfg):
         self.observations.policy.goal_pos.func = goal_position_in_root
         self.observations.policy.target_obs_state.func = target_obb_in_base
         self.observations.obstacles.initial_positions.func = ordered_obstacle_obbs_in_base
+
+
+@configclass
+class AfterFinalV1TestV1EnvCfg(AfterFinalV1EnvCfg):
+    """Double both obstacle penalties after the parent sets the contact weight."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.obstacle_contact.weight = -0.24
+        self.rewards.obstacle_displacement.weight = -3.0
