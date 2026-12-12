@@ -21,6 +21,10 @@ def precision_sweep_progress(env):
     return env._stabilize_state.precision_positive / env.step_dt
 
 
+def formation_sweep_progress(env):
+    return precision_sweep_progress(env) * (1. + env._formation.clamp(0., 1.))
+
+
 def precision_sweep_retreat(env):
     return env._stabilize_state.precision_retreat / env.step_dt
 

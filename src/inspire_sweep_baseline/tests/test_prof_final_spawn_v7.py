@@ -128,10 +128,46 @@ def test_fused_circle_packing_matches_torch_reference(load_mdp):
         torch.testing.assert_close(cuda[0].cpu()[active], centers[active], atol=0., rtol=0.)
 
 
-@pytest.mark.parametrize('failure', ['hand', 'packing'])
+def test_after_final_v1_partial_packing_preserves_valid_prefix(load_mdp, monkeypatch):
+    m = module('prof_final_goal_spawn_layout')
+    bounds = torch.zeros(2, 17, 2, 3)
+    bounds[..., 1, :] = torch.tensor([.02, .02, .08])
+    layout = m.GoalSpawnV7Layout(bounds, torch.ones(2, 17), spawn_extra_inset=0.)
+    ids, rng = torch.arange(2), torch.Generator().manual_seed(42)
+    target, goal = layout.sample_commands(ids, rng)
+    layout.radius[0, 4] = 1.  # Cannot fit in the workspace.
+    layout.hand_reservation = dict(eef=torch.ones(2, 2), hand_center=torch.ones(2, 2),
+        hand_half=torch.full((2, 2), .04), robot_low=torch.ones(2, 1, 2),
+        robot_high=torch.ones(2, 1, 2), robot_enabled=torch.zeros(2, 1, dtype=torch.bool))
+    status = torch.zeros(2, dtype=torch.long)
+    monkeypatch.setattr(module('prof_final_spawn_observer'), 'observe_goal_spawn_volume_batch',
+                        lambda *args: (status,))
+    args = (ids, rng, target, goal, torch.full((2,), 10), torch.arange(1, 11).expand(2, -1),
+            torch.zeros(2, 10))
+    layout.allow_partial_packing = True
+    _, _, active, accepted = layout.pack(*args)
+    assert active[:, 1:].sum(1).tolist() == [3, 10]
+    assert active[0, :4].all() and accepted.all()
+    status[0] = 1
+    assert layout.pack(*args)[-1].tolist() == [False, True]
+
+
+def test_after_final_v1_sweep_round_trip(load_mdp):
+    rewards = importlib.import_module('_baseline_cpu_pkg.mdp.reward_functions.prof_revision')
+    state = SimpleNamespace(precision_positive=torch.tensor([.01, .01, .01, .01, 0.]),
+                            precision_retreat=torch.full((5,), .01))
+    env = SimpleNamespace(_stabilize_state=state, step_dt=.02, _formation=torch.tensor([0., .5, 1., 5., 1.]))
+    forward = 100 * rewards.formation_sweep_progress(env) * env.step_dt
+    backward = 200 * rewards.precision_sweep_retreat(env) * env.step_dt
+    torch.testing.assert_close(forward, torch.tensor([1., 1.5, 2., 2., 0.]))
+    assert (forward <= backward).all()
+
+
+@pytest.mark.parametrize('failure', ['hand', 'packing', 'dense_visibility'])
 def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_mdp, monkeypatch, failure):
     m = module('prof_final_revision_spawn')
     calls, packed = [], []
+    budgets = []
     class Layout:
         spawn_z = torch.ones(2, 17)
         target_yaw = torch.zeros(2)
@@ -142,6 +178,10 @@ def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_m
         def pack(self, ids, generator, target, goal, requested, selected, yaw, *args):
             packed.append(ids.clone())
             done = torch.ones(len(ids), dtype=torch.bool)
+            if failure == 'dense_visibility':
+                assert selected.shape == yaw.shape == (len(ids), 10)
+                budgets.append(requested.tolist())
+                done[ids == 0] = requested[ids == 0] == 0
             if failure == 'packing' and len(packed) <= 40:
                 done[ids == 0] = False
             return torch.zeros(len(ids), 17, 3), torch.zeros(len(ids), 17), torch.ones(len(ids), 17, dtype=torch.bool), done
@@ -160,10 +200,19 @@ def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_m
     env = SimpleNamespace(_fast_layout=Layout(), _revision_layout_rng=torch.Generator().manual_seed(42),
         _goal_reset_rng=torch.Generator().manual_seed(137), num_envs=2,
         cfg=SimpleNamespace(obb_minimum_width=.02, obb_minimum_ratio=.2))
+    if failure == 'dense_visibility':
+        env.cfg.max_obstacles = 10
+        env.cfg.allow_partial_packing = True
+        monkeypatch.setattr(torch, 'randint', lambda low, high, size, **kw: torch.full(size, high-1))
     values = [torch.zeros(2, 3), torch.zeros(2, 3), torch.zeros(2, 4),
               torch.zeros(2, 3), torch.zeros(2, 4), torch.zeros(2, 4)]
     result = m.sample_revision_spawn_scene(env, torch.arange(2), *values,
         dict(outside_fraction=.2, four_direction_hand_start=True), {})
+    if failure == 'dense_visibility':
+        assert budgets == [[10, 10], [5], [2], [1], [0]]
+        assert env._goal_spawn_requested.tolist() == [10, 10]
+        assert all(x.tolist() == [0] for x in calls[1:])
+        return
     assert len(calls) == 41
     assert calls[0].tolist() == [0, 1] and all(x.tolist() == [0] for x in calls[1:])
     assert env._initial_pose_metrics['Reset/hand_scene_rounds'] == 41

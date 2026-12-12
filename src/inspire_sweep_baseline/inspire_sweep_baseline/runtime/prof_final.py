@@ -165,6 +165,8 @@ class ProfFinalEnv(ManagerBasedRLEnv):
             # Captured before automatic reset, including the terminal transition.
             self.extras['log'].update(self._prof_step_metrics)
             for name in ('reaching', 'contact_formation', 'sweep_progress', 'sweep_retreat'):
+                if name not in self.reward_manager.active_terms:
+                    continue
                 index = self.reward_manager.active_terms.index(name)
                 self.extras['log'][f'ProfRevision/{name}_step_reward'] = (
                     self.reward_manager._step_reward[:, index].mean()*self.step_dt)

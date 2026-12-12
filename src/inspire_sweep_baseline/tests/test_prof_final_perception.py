@@ -238,6 +238,33 @@ def test_v7_base_sort_frozen_eef_rows_and_partial_reset(load_mdp, tensor_math):
         assert torch.equal(value, getattr(env, key))
 
 
+def test_after_final_v1_test_v0_rotated_base_and_moving_eef(load_mdp, tensor_math):
+    m = _module()
+    env = _environment(tensor_math)
+    assert m.ordered_obstacle_obbs_in_base(env).shape == (4, 176)
+    assert m.target_obb_in_base(env).shape == (4, 10)
+    m.cache_perceived_obbs(env, torch.arange(4))
+    m.cache_obstacle_slots(env, torch.arange(4), 0., 0.)
+    target = m.target_obb_in_base(env)
+    slots = m.ordered_obstacle_obbs_in_base(env).reshape(4, 16, 11)
+    assert not slots[:, 8:].any()
+    root = env.scene['robot'].data
+    for boxes, kind in ((target, 'target'), (slots[:, :8, 1:], 'obstacle')):
+        pos, quat = root.root_pos_w, root.root_quat_w
+        expected = getattr(env, f'_perceived_{kind}_pos_w')
+        rotation = getattr(env, f'_perceived_{kind}_quat_w')
+        if kind == 'obstacle':
+            idx = (torch.arange(4)[:, None], env._obstacle_slot_order[:, :8])
+            expected, rotation = expected[idx], rotation[idx]
+            pos, quat = pos[:, None], quat[:, None].expand(-1, 8, -1)
+        torch.testing.assert_close(pos+tensor_math.quat_apply(quat, boxes[..., :3]), expected)
+        world_q = tensor_math.quat_mul(quat, boxes[..., [9, 6, 7, 8]])
+        torch.testing.assert_close((world_q*rotation).sum(-1).abs(), torch.ones_like(world_q[..., 0]))
+    env.scene['ee_frame'].data.target_pos_w.add_(.2)
+    assert torch.equal(target, m.target_obb_in_base(env))
+    assert torch.equal(slots.flatten(1), m.ordered_obstacle_obbs_in_base(env))
+
+
 def test_v7_manager_dimension_probe_before_first_reset(load_mdp, tensor_math):
     env = _environment(tensor_math)
     env._obb_valid.zero_()

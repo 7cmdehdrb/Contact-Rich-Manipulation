@@ -127,6 +127,32 @@ def ordered_obstacle_obbs_in_eef(env, perceived=True):
     prefix = '_perceived' if perceived else '_obb'
     boxes = obb_in_eef(env, *(getattr(env, f'{prefix}_obstacle_{field}')
                              for field in ('pos_w', 'quat_w', 'size')))
+    return _ordered_obstacle_slots(env, boxes)
+
+
+def _ordered_obstacle_slots(env, boxes):
     boxes = boxes.gather(1, env._obstacle_slot_order[..., None].expand(-1, -1, 10))
     mask = env._obstacle_slot_valid[..., None]
     return torch.cat((mask.to(boxes.dtype), torch.where(mask, boxes, 0.)), -1).flatten(1)
+
+
+def _snapshot_in_base(env, kind, perceived):
+    from ..common.prof_revision_geometry import obb_in_frame
+
+    robot = env.scene['robot'].data
+    prefix = '_perceived' if perceived and hasattr(env, f'_perceived_{kind}_pos_w') else '_obb'
+    return obb_in_frame(robot.root_pos_w, robot.root_quat_w,
+                        *(getattr(env, f'{prefix}_{kind}_{field}') for field in ('pos_w', 'quat_w', 'size')))
+
+
+def target_obb_in_base(env, perceived=True):
+    return _snapshot_in_base(env, 'target', perceived)
+
+
+def ordered_obstacle_obbs_in_base(env, perceived=True):
+    boxes = _snapshot_in_base(env, 'obstacle', perceived)
+    if not hasattr(env, '_obstacle_slot_order'):
+        # ObservationManager probes dimensions before the first reset.
+        mask = env._obb_valid[..., None]
+        return torch.cat((mask.to(boxes.dtype), torch.where(mask, boxes, 0.)), -1).flatten(1)
+    return _ordered_obstacle_slots(env, boxes)

@@ -81,7 +81,7 @@ class RevisionRandomYawSpawnLayout(ProfRevisionShortLayout):
         active = torch.zeros((n, 17), device=ids.device, dtype=torch.bool)
         active[:, 0] = True
         complete = torch.ones(n, device=ids.device, dtype=torch.bool)
-        for k in range(6):
+        for k in range(selected.shape[1]):
             slot = selected[:, k]
             radius, expanded = self.radius[ids, slot], self.expanded[ids, slot]
             valid = (boundary[None] >= radius[:, None]) & (red >= .5*radius[:, None])
@@ -117,6 +117,8 @@ class RevisionRandomYawSpawnLayout(ProfRevisionShortLayout):
         boxes = torch.cat((local+quat_apply(rotation, mean),
                            bounds[..., 1, :]-bounds[..., 0, :], yaw[..., None]), -1)
         status = observe_goal_spawn_batch(boxes, active, minimum_width, minimum_ratio)[-1]
+        if getattr(self, 'allow_partial_packing', False):
+            complete.fill_(True)
         self.last_visibility_rejections = ((status == 1) & complete).sum()
         complete &= (status == 0) | (status == 2)
         return local, yaw, active, complete
@@ -384,9 +386,12 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     layout, rng = env._fast_layout, env._revision_layout_rng
     n = len(ids)
     target, goal = layout.sample_commands(ids, rng, **command_params)
-    requested = torch.randint(0, 7, (n,), device=ids.device, generator=rng)
-    selected = torch.rand((n, 16), device=ids.device, generator=rng).argsort(-1)[:, :6]+1
-    obstacle_yaw = torch.rand((n, 6), device=ids.device, generator=rng)*2*math.pi-math.pi
+    limit = getattr(env.cfg, 'max_obstacles', 6)
+    partial = getattr(env.cfg, 'allow_partial_packing', False)
+    requested = torch.randint(0, limit+1, (n,), device=ids.device, generator=rng)
+    selected = torch.rand((n, 16), device=ids.device, generator=rng).argsort(-1)[:, :limit]+1
+    budget = requested.clone() if partial else requested
+    obstacle_yaw = torch.rand((n, limit), device=ids.device, generator=rng)*2*math.pi-math.pi
     outside = torch.rand(n, device=ids.device, generator=env._goal_reset_rng) < params['outside_fraction']
     four_way = params.get('four_direction_hand_start', False)
     if four_way:
@@ -419,9 +424,13 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
                 found = p[ready]
                 layout.hand_reservation = {k: v[ready] for k, v in reservation.items()}
                 roots, rotations, mask, packed = layout.pack(ids[found], rng, target[found], goal[found],
-                    requested[found], selected[found], obstacle_yaw[found],
+                    budget[found], selected[found], obstacle_yaw[found],
                     env.cfg.obb_minimum_width, env.cfg.obb_minimum_ratio)
                 visibility_rejections += layout.last_visibility_rejections
+                if partial:
+                    # Packing already keeps valid placements. On visibility rejection
+                    # reduce only this scene's budget (10 -> 5 -> 2 -> 1 -> 0).
+                    budget[found] = torch.where(packed, budget[found], budget[found] // 2)
                 accepted[ready[packed]] = True
                 good = p[accepted]
                 local[good], yaw[good], active[good] = roots[packed], rotations[packed], mask[packed]

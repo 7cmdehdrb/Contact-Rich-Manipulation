@@ -1,4 +1,5 @@
 from ..reward_functions.stabilize_sweep import action_limit_excess
+from ..reward_functions.prof_revision import formation_sweep_progress
 from ..reward_functions.prof_revision import reaching, contact_formation, precision_sweep_progress, precision_sweep_retreat
 from ..reward_functions.prof_revision import combined_action_rate_l2, combined_joint_velocity_l2
 from ..reward_functions.prof_revision import obstacle_all_contact_load, obstacle_obb_displacement_increment
@@ -44,3 +45,10 @@ class ProfFinalGoalSpawnV7RewardsCfg:
         'hand_asset_cfg': SceneEntityCfg('robot', joint_names=list(HAND_JOINT_NAMES), preserve_order=True),
         'max_cost_per_group': 100.,
     })
+
+
+@configclass
+class AfterFinalV1RewardsCfg(ProfFinalGoalSpawnV7RewardsCfg):
+    sweep_progress = RewTerm(func=formation_sweep_progress, weight=100.)
+    sweep_retreat = RewTerm(func=precision_sweep_retreat, weight=-200.)
+    contact_formation = None

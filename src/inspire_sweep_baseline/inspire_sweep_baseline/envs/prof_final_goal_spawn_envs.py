@@ -14,11 +14,14 @@ from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
 from ..mdp.common.prof_revision_state import validate_precision_parameters
 from ..mdp.events.prof_final_goal_spawn import ProfFinalGoalSpawnV7EventsCfg
 from ..mdp.observation_functions.stabilize_sweep import legacy_clipped_previous_action
-from ..mdp.observation_functions.prof_final import ordered_obstacle_obbs_in_eef
+from ..mdp.observation_functions.sweep import goal_position_in_root
+from ..mdp.observation_functions.prof_final import (
+    ordered_obstacle_obbs_in_base, ordered_obstacle_obbs_in_eef, target_obb_in_base,
+)
 from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
 )
-from ..mdp.rewards.prof_final_goal_spawn import ProfFinalGoalSpawnV7RewardsCfg
+from ..mdp.rewards.prof_final_goal_spawn import AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
 
 
@@ -210,3 +213,25 @@ class ProfFinalGoalSpawnV7EnvCfg(ManagerBasedRLEnvCfg):
 
     def _layout_capacity(self):
         return 6
+
+
+@configclass
+class AfterFinalV1EnvCfg(ProfFinalGoalSpawnV7EnvCfg):
+    max_obstacles: int = 10
+    allow_partial_packing: bool = True
+    formation_mode: str = 'fingerprint_alignment'
+    rewards: AfterFinalV1RewardsCfg = AfterFinalV1RewardsCfg()
+
+    def _layout_capacity(self):
+        return 10
+
+
+@configclass
+class AfterFinalV1TestV0EnvCfg(AfterFinalV1EnvCfg):
+    """Only the goal and frozen scene observations use the robot base instead of the EEF."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.observations.policy.goal_pos.func = goal_position_in_root
+        self.observations.policy.target_obs_state.func = target_obb_in_base
+        self.observations.obstacles.initial_positions.func = ordered_obstacle_obbs_in_base

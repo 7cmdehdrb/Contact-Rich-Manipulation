@@ -24,6 +24,12 @@ def canonical_quaternion(q):
 def initialize_fingers(env):
     robot = env.scene['robot']
     env._finger_body_ids = torch.tensor([robot.body_names.index(name) for name in FINGER_BODIES], device=env.device)
+    if getattr(env.cfg, 'formation_mode', None) == 'fingerprint_alignment':
+        # Distal pulp immediately before the tip sensor (thumb 3, others 2).
+        pads = ('inspire_thumb_force_sensor_3', 'inspire_index_force_sensor_2',
+                'inspire_middle_force_sensor_2', 'inspire_ring_force_sensor_2',
+                'inspire_little_force_sensor_2')
+        env._fingerprint_body_ids = torch.tensor([robot.body_names.index(name) for name in pads], device=env.device)
     path = Path(__file__).resolve().parents[2] / 'assets/data/wrench_right_hand/tactile_regions.json'
     regions = {r['name']: r for r in json.loads(path.read_text())['regions']}
     offsets = []
@@ -77,6 +83,14 @@ def update_geometry(env, ids=None, target_index=0):
     if getattr(env.cfg, 'formation_mode', None) == 'pad_alignment_mean':
         from .prof_final_pad_alignment import update_pad_alignment
         update_pad_alignment(env, rows)
+    elif getattr(env.cfg, 'formation_mode', None) == 'fingerprint_alignment':
+        # Preserve test-v2 tip positions and gaps. Only the normal uses the pulp frame.
+        pad_quat = data.body_link_quat_w[rows][:, env._fingerprint_body_ids]
+        pad_z = torch.zeros_like(finger)
+        pad_z[..., 2] = 1.
+        contribution = distance_angle_formation(
+            gaps, quat_apply(pad_quat, pad_z), center[:, None]-finger, env.cfg.formation_distance_scale)[3]
+        env._formation[rows] = contribution.mean(-1)
     elif getattr(env.cfg, 'formation_mode', None) == 'distance_angle_sum':
         # relative_quat remains wxyz; the stored observation uses xyzw.
         pad_z = torch.zeros_like(relative_pos)
@@ -91,12 +105,15 @@ def update_geometry(env, ids=None, target_index=0):
 
 def obb_in_eef(env, positions, rotations, sizes):
     frame = env.scene['ee_frame'].data
-    inverse = quat_conjugate(frame.target_quat_w[:, 0])
-    pos = frame.target_pos_w[:, 0]
+    return obb_in_frame(frame.target_pos_w[:, 0], frame.target_quat_w[:, 0], positions, rotations, sizes)
+
+
+def obb_in_frame(pos, quat, positions, rotations, sizes):
+    inverse = quat_conjugate(quat)
     if positions.ndim == 3:
         inverse = inverse[:, None].expand(-1, positions.shape[1], -1)
         pos = pos[:, None]
     centers = quat_apply(inverse, positions-pos)
     rotation = canonical_quaternion(quat_mul(inverse, rotations))
-    # OBB sizes stay in their own axes; retain full EEF-relative 3D rotation.
+    # OBB sizes stay in their own axes; retain full frame-relative 3D rotation.
     return torch.cat((centers, sizes, rotation[..., 1:], rotation[..., :1]), -1)

@@ -10,3 +10,4 @@ def initialize_v7_spawn_geometry(env, env_ids):
         GoalSpawnV7Layout, workspace_inset=env.cfg.target_workspace_inset_m,
         spawn_extra_inset=0., start_y_limit=env.cfg.target_start_center_y_limit_m))
     env._fast_layout.failure_directory = getattr(env.cfg, 'log_dir', None)
+    env._fast_layout.allow_partial_packing = getattr(env.cfg, 'allow_partial_packing', False)

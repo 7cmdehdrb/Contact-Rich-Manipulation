@@ -219,3 +219,13 @@ class ProfFinalGoalSpawnV7PPORunnerCfg(RslRlOnPolicyRunnerCfg):
         learning_rate=0.001, schedule='adaptive', gamma=0.98, lam=0.95,
         desired_kl=0.02, max_grad_norm=1.0,
     )
+
+
+@configclass
+class AfterFinalV1PPORunnerCfg(ProfFinalGoalSpawnV7PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1'
+
+
+@configclass
+class AfterFinalV1TestV0PPORunnerCfg(AfterFinalV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-test-v0'

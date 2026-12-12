@@ -145,6 +145,9 @@ class GoalSpawnV7Layout(GoalSpawnV6Layout):
         center3 = torch.cat((centers, (local[..., 2]+mean[..., 2])[..., None]), -1)
         boxes = torch.cat((center3, bounds[..., 1, :]-bounds[..., 0, :], yaw[..., None]), -1)
         status = observe_goal_spawn_volume_batch(boxes, active, minimum_width, minimum_ratio)[-1]
+        if getattr(self, 'allow_partial_packing', False):
+            # Kernel stops at the first failure, leaving only valid slots active.
+            complete.fill_(True)
         self.last_visibility_rejections = ((status == 1) & complete).sum()
         complete &= (status == 0) | (status == 2)
         return local, yaw, active, complete

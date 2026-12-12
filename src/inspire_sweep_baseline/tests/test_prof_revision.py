@@ -53,6 +53,31 @@ def test_v1_per_finger_pairing_degenerate_vectors_and_maximum(geometry):
     assert (.3675*.02*total).item() == pytest.approx(.03675)
 
 
+def test_after_final_v1_uses_pulp_normal_and_tip_gap(geometry):
+    q = torch.tensor([1., 0., 0., 0.])
+    robot = SimpleNamespace(body_names=list(geometry.FINGER_BODIES) +
+        [body[:-1]+str(int(body[-1])-1) for body in geometry.FINGER_BODIES],
+        data=SimpleNamespace(body_link_pos_w=torch.zeros(2, 10, 3),
+                             body_link_quat_w=q.expand(2, 10, 4).clone()))
+    env = SimpleNamespace(device='cpu', cfg=SimpleNamespace(formation_mode='fingerprint_alignment',
+        formation_distance_scale=.05), scene={'robot': robot,
+        'ee_frame': SimpleNamespace(data=SimpleNamespace(target_pos_w=torch.zeros(2, 1, 3),
+            target_quat_w=q.expand(2, 1, 4))),
+        'object_collection': SimpleNamespace(data=SimpleNamespace(object_link_pos_w=torch.zeros(2, 1, 3),
+            object_link_quat_w=q.expand(2, 1, 4)))},
+        _finger_pos_w=torch.zeros(2, 5, 3), _finger_pose_e=torch.zeros(2, 5, 7),
+        _obb_target_local_pos=torch.zeros(2, 3), _obb_target_local_quat=q.expand(2, 4),
+        _obb_target_size=torch.full((2, 3), .1), _obb_live_pos_w=torch.zeros(2, 3),
+        _obb_live_quat_w=torch.zeros(2, 4), _finger_gaps=torch.zeros(2, 5), _formation=torch.zeros(2))
+    geometry.initialize_fingers(env)
+    robot.data.body_link_pos_w[:, :5] = torch.tensor([0., 0., -.1])-env._finger_offsets
+    geometry.update_geometry(env)
+    torch.testing.assert_close(env._formation, torch.full((2,), .5))
+    robot.data.body_link_quat_w[:, 5] = torch.tensor([.5, .5, .5, .5])
+    geometry.update_geometry(env, torch.tensor([0]))
+    torch.testing.assert_close(env._formation, torch.tensor([.4, .5]))
+
+
 def test_v1_geometry_uses_live_center_pad_origin_full3d_and_partial_reset(geometry):
     identity = torch.tensor([1.,0.,0.,0.])
     finger = torch.tensor([[[0.,0.,-.5],[0.,0.,.5],[.5,0.,0.],[.6,0.,-.8],[0.,0.,0.]]]).expand(2,-1,-1).clone()
