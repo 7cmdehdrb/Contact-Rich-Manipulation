@@ -1,0 +1,210 @@
+- main [ref=f1e2]:
+  - generic [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - generic [ref=f1e5]: AFTER-FINAL / V2 PREVIEW
+      - heading "장애물 스폰 여유 거리" [level=1] [ref=f1e6]
+      - generic [ref=f1e7]: v1 실제 초기화 96개 · 동일한 후보점과 장애물 순서로 비교
+    - generic [ref=f1e8]:
+      - button "이전 장면" [ref=f1e9] [cursor=pointer]: ←
+      - combobox "장면 선택" [ref=f1e10] [cursor=pointer]:
+        - option "장면 1 / 96 · 10개"
+        - option "장면 2 / 96 · 10개"
+        - option "장면 3 / 96 · 10개"
+        - option "장면 4 / 96 · 10개"
+        - option "장면 5 / 96 · 10개"
+        - option "장면 6 / 96 · 10개"
+        - option "장면 7 / 96 · 9개"
+        - option "장면 8 / 96 · 9개"
+        - option "장면 9 / 96 · 9개"
+        - option "장면 10 / 96 · 9개"
+        - option "장면 11 / 96 · 9개"
+        - option "장면 12 / 96 · 9개"
+        - option "장면 13 / 96 · 9개"
+        - option "장면 14 / 96 · 9개"
+        - option "장면 15 / 96 · 9개"
+        - option "장면 16 / 96 · 8개" [selected]
+        - option "장면 17 / 96 · 8개"
+        - option "장면 18 / 96 · 8개"
+        - option "장면 19 / 96 · 8개"
+        - option "장면 20 / 96 · 8개"
+        - option "장면 21 / 96 · 8개"
+        - option "장면 22 / 96 · 8개"
+        - option "장면 23 / 96 · 8개"
+        - option "장면 24 / 96 · 8개"
+        - option "장면 25 / 96 · 7개"
+        - option "장면 26 / 96 · 7개"
+        - option "장면 27 / 96 · 7개"
+        - option "장면 28 / 96 · 7개"
+        - option "장면 29 / 96 · 7개"
+        - option "장면 30 / 96 · 7개"
+        - option "장면 31 / 96 · 7개"
+        - option "장면 32 / 96 · 7개"
+        - option "장면 33 / 96 · 7개"
+        - option "장면 34 / 96 · 6개"
+        - option "장면 35 / 96 · 6개"
+        - option "장면 36 / 96 · 6개"
+        - option "장면 37 / 96 · 6개"
+        - option "장면 38 / 96 · 6개"
+        - option "장면 39 / 96 · 6개"
+        - option "장면 40 / 96 · 6개"
+        - option "장면 41 / 96 · 6개"
+        - option "장면 42 / 96 · 6개"
+        - option "장면 43 / 96 · 6개"
+        - option "장면 44 / 96 · 6개"
+        - option "장면 45 / 96 · 6개"
+        - option "장면 46 / 96 · 6개"
+        - option "장면 47 / 96 · 5개"
+        - option "장면 48 / 96 · 5개"
+        - option "장면 49 / 96 · 5개"
+        - option "장면 50 / 96 · 5개"
+        - option "장면 51 / 96 · 5개"
+        - option "장면 52 / 96 · 5개"
+        - option "장면 53 / 96 · 5개"
+        - option "장면 54 / 96 · 4개"
+        - option "장면 55 / 96 · 4개"
+        - option "장면 56 / 96 · 4개"
+        - option "장면 57 / 96 · 4개"
+        - option "장면 58 / 96 · 4개"
+        - option "장면 59 / 96 · 4개"
+        - option "장면 60 / 96 · 4개"
+        - option "장면 61 / 96 · 4개"
+        - option "장면 62 / 96 · 4개"
+        - option "장면 63 / 96 · 3개"
+        - option "장면 64 / 96 · 3개"
+        - option "장면 65 / 96 · 3개"
+        - option "장면 66 / 96 · 3개"
+        - option "장면 67 / 96 · 3개"
+        - option "장면 68 / 96 · 3개"
+        - option "장면 69 / 96 · 3개"
+        - option "장면 70 / 96 · 3개"
+        - option "장면 71 / 96 · 2개"
+        - option "장면 72 / 96 · 2개"
+        - option "장면 73 / 96 · 2개"
+        - option "장면 74 / 96 · 2개"
+        - option "장면 75 / 96 · 2개"
+        - option "장면 76 / 96 · 2개"
+        - option "장면 77 / 96 · 2개"
+        - option "장면 78 / 96 · 1개"
+        - option "장면 79 / 96 · 1개"
+        - option "장면 80 / 96 · 1개"
+        - option "장면 81 / 96 · 1개"
+        - option "장면 82 / 96 · 1개"
+        - option "장면 83 / 96 · 1개"
+        - option "장면 84 / 96 · 1개"
+        - option "장면 85 / 96 · 1개"
+        - option "장면 86 / 96 · 1개"
+        - option "장면 87 / 96 · 1개"
+        - option "장면 88 / 96 · 1개"
+        - option "장면 89 / 96 · 1개"
+        - option "장면 90 / 96 · 0개"
+        - option "장면 91 / 96 · 0개"
+        - option "장면 92 / 96 · 0개"
+        - option "장면 93 / 96 · 0개"
+        - option "장면 94 / 96 · 0개"
+        - option "장면 95 / 96 · 0개"
+        - option "장면 96 / 96 · 0개"
+      - button "다음 장면" [ref=f1e11] [cursor=pointer]: →
+      - button "임의 장면" [ref=f1e12] [cursor=pointer]
+  - generic [ref=f1e13]:
+    - generic [ref=f1e14]:
+      - generic [ref=f1e15]: 금지 구역 여유1.50r
+      - generic [ref=f1e16]:
+        - slider "여유 계수" [ref=f1e17] [cursor=pointer]: "150"
+        - generic [ref=f1e18]:
+          - generic [ref=f1e19]: 초기 1.5r
+          - generic [ref=f1e20]: 1.0r
+          - generic [ref=f1e21]: 최종 0.5r
+      - generic [ref=f1e22]:
+        - button "초기" [ref=f1e23] [cursor=pointer]
+        - button "중간" [ref=f1e24] [cursor=pointer]
+        - button "최종" [ref=f1e25] [cursor=pointer]
+        - button "▶ 재생" [ref=f1e26] [cursor=pointer]
+    - generic [ref=f1e27]:
+      - generic [ref=f1e28]:
+        - generic [ref=f1e29]:
+          - text: 요청 수
+          - combobox "요청 수" [ref=f1e30] [cursor=pointer]:
+            - option "0개"
+            - option "1개"
+            - option "2개"
+            - option "3개"
+            - option "4개"
+            - option "5개"
+            - option "6개"
+            - option "7개"
+            - option "8개" [selected]
+            - option "9개"
+            - option "10개"
+        - generic [ref=f1e31]:
+          - text: 검사 대상
+          - combobox "검사 대상" [ref=f1e32] [cursor=pointer]:
+            - option "1번" [selected]
+            - option "2번"
+            - option "3번"
+            - option "4번"
+            - option "5번"
+            - option "6번"
+            - option "7번"
+            - option "8번"
+      - generic [ref=f1e33]:
+        - generic [ref=f1e34]:
+          - checkbox "배치 표시" [checked] [ref=f1e35] [cursor=pointer]
+          - text: 배치 표시
+        - generic [ref=f1e36]:
+          - checkbox "금지 구역" [checked] [ref=f1e37] [cursor=pointer]
+          - text: 금지 구역
+        - generic [ref=f1e38]:
+          - checkbox "후보점" [ref=f1e39] [cursor=pointer]
+          - text: 후보점
+  - generic [ref=f1e40]: S 시작 → G 목표H 손 기준점경로·로봇 제한경계·물체 간격 제한중심 배치 가능검사 중인 장애물
+  - generic [ref=f1e47]:
+    - article [ref=f1e48]:
+      - generic [ref=f1e49]:
+        - heading "커리큘럼 · 1.50r" [level=2] [ref=f1e50]
+        - generic [ref=f1e51]: 배치 5 / 8
+      - generic [ref=f1e53]:
+        - generic [ref=f1e54]: 유효 후보 26.9% · 1102개
+        - generic [ref=f1e55]: 여유 93.1 mm
+    - article [ref=f1e56]:
+      - generic [ref=f1e57]:
+        - heading "v1 기준 · 0.50r" [level=2] [ref=f1e58]
+        - generic [ref=f1e59]: 배치 7 / 8
+      - generic [ref=f1e61]:
+        - generic [ref=f1e62]: 유효 후보 35.6% · 1457개
+        - generic [ref=f1e63]: 여유 31.0 mm
+  - generic [ref=f1e64]:
+    - generic [ref=f1e65]:
+      - generic [ref=f1e66]: 환경 29 · 이동 134 mm · 106° · v1 요청 8개 · 1번 반경 62.1 mm
+      - generic [ref=f1e67]: 위쪽은 선반 안쪽 · 아래쪽은 로봇 · 1,000 × 400 mm
+    - generic [ref=f1e68]: H*는 화면 밖 또는 테두리에 걸친 손 기준점을 안쪽에 표시합니다. 계산에는 원래 좌표를 씁니다.
+    - img [ref=f1e70]:
+      - generic [ref=f1e72]: "5"
+      - generic [ref=f1e73]: 1.5r
+      - generic [ref=f1e75]: "5"
+      - generic [ref=f1e76]: 1.4r
+      - generic [ref=f1e78]: "6"
+      - generic [ref=f1e79]: 1.3r
+      - generic [ref=f1e81]: "6"
+      - generic [ref=f1e82]: 1.2r
+      - generic [ref=f1e84]: "6"
+      - generic [ref=f1e85]: 1.1r
+      - generic [ref=f1e87]: "6"
+      - generic [ref=f1e88]: 1.0r
+      - generic [ref=f1e90]: "6"
+      - generic [ref=f1e91]: 0.9r
+      - generic [ref=f1e93]: "6"
+      - generic [ref=f1e94]: 0.8r
+      - generic [ref=f1e96]: "7"
+      - generic [ref=f1e97]: 0.7r
+      - generic [ref=f1e99]: "7"
+      - generic [ref=f1e100]: 0.6r
+      - generic [ref=f1e102]: "7"
+      - generic [ref=f1e103]: 0.5r
+    - text: 막대는 현재 장면에서 각 계수로 배치된 개수입니다. 앞선 장애물의 위치가 달라지면 개수가 단조롭게 증가하지 않을 수 있습니다.
+  - group [ref=f1e105]:
+    - generic "어떻게 읽나요?" [ref=f1e106] [cursor=pointer]
+    - paragraph [ref=f1e107]: r은 각 장애물의 XY 외접원 반경입니다. 실선 원은 실제 크기 기준의 외접원이고, 주황 점선은 검사 대상에 적용한 여유 반경입니다. 배경은 선택한 순번의 장애물 중심이 들어갈 수 있는 영역입니다. 이전 순번만 간격 검사에 포함합니다.
+    - paragraph [ref=f1e108]: 계수 k를 바꾸면 대상의 S–G 이동 구간, 손을 세 원으로 나눠 계산한 이동 영역, 로봇 링크의 투영 사각형에 대한 여유가 kr로 바뀝니다. 선반 경계에는 항상 r을 적용합니다. 물체 간 최소 중심 거리는 두 외접원 반경의 합에 각각 10 mm씩과 격자 여유 3.54 mm를 더합니다.
+    - paragraph [ref=f1e109]: 장면마다 실제 v1의 요청 수가 기본값입니다. 요청 수를 직접 바꾸면 같은 후보점 4,096개와 슬롯 순서를 재사용합니다. 첫 배치 불가 시 그 순번에서 멈춥니다. 유효 후보 비율은 해당 순번의 4,096개 중 통과 비율입니다.
+    - paragraph [ref=f1e110]: 기본 요청 수에서 0.5r 배치 결과가 v1 원본의 활성 슬롯 및 중심 좌표와 일치한 장면 96 / 96개.
+    - paragraph [ref=f1e111]: 초기화의 원 배치 단계만 비교합니다. 변경한 배치의 정면 가시성 재검사, 장면 재추첨, 물리 실행은 포함하지 않습니다. 재생은 계수를 선형으로 줄이는 예시이며 학습 반복 횟수는 지정하지 않았습니다.

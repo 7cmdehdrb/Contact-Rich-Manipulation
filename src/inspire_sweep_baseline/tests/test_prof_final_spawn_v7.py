@@ -180,8 +180,9 @@ def test_after_final_v1_sweep_round_trip(load_mdp):
     assert (forward <= backward).all()
 
 
+@pytest.mark.parametrize('iteration,scale', [(None, None), (0, 1.5), (5000, 1.), (10000, .5), (90000, .5)])
 @pytest.mark.parametrize('failure', ['hand', 'packing', 'dense_visibility'])
-def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_mdp, monkeypatch, failure):
+def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_mdp, monkeypatch, failure, iteration, scale):
     m = module('prof_final_revision_spawn')
     calls, packed = [], []
     budgets = []
@@ -217,6 +218,9 @@ def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_m
     env = SimpleNamespace(_fast_layout=Layout(), _revision_layout_rng=torch.Generator().manual_seed(42),
         _goal_reset_rng=torch.Generator().manual_seed(137), num_envs=2,
         cfg=SimpleNamespace(obb_minimum_width=.02, obb_minimum_ratio=.2))
+    if iteration is not None:
+        env.learning_iteration = iteration
+        env.cfg.forbidden_radius_iterations = 10000
     if failure == 'dense_visibility':
         env.cfg.max_obstacles = 10
         env.cfg.allow_partial_packing = True
@@ -225,6 +229,9 @@ def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_m
               torch.zeros(2, 3), torch.zeros(2, 4), torch.zeros(2, 4)]
     result = m.sample_revision_spawn_scene(env, torch.arange(2), *values,
         dict(outside_fraction=.2, four_direction_hand_start=True), {})
+    assert getattr(env._fast_layout, 'forbidden_scale', None) == scale
+    assert env._initial_pose_metrics.get('Curriculum/forbidden_radius_scale') == scale
+    assert 'Reset/forbidden_radius_scale' not in env._initial_pose_metrics
     if failure == 'dense_visibility':
         assert budgets == [[10, 10], [5], [2], [1], [0]]
         assert env._goal_spawn_requested.tolist() == [10, 10]
@@ -257,3 +264,27 @@ def test_v7_goal_ray_failures_retry_only_the_failed_row(load_mdp, monkeypatch):
     assert calls == [4]+[1]*40
     distance = (goal-start).norm(dim=-1)
     assert ((distance >= .05-1.e-6) & (distance <= .15+1.e-6)).all()
+
+
+def test_after_final_v2_only_reserved_clearance_changes(load_mdp):
+    m = module('prof_final_goal_spawn_layout')
+    start, goal = torch.tensor([[0., -.15]]), torch.tensor([[0., .15]])
+    radii = torch.full((1, 17), .02)
+    hand = torch.tensor([[-.1, 0.]])
+    box = torch.tensor([[[.1, 0.]]])
+    reservation = dict(eef=hand, hand_center=hand, hand_half=torch.zeros_like(hand),
+                       robot_low=box, robot_high=box, robot_enabled=torch.ones(1, 1, dtype=torch.bool))
+
+    def allowed(x, y, *scale):
+        return m.pack_circles(torch.tensor([[x, y]]), start, goal, radii, radii,
+            torch.tensor([1]), torch.tensor([[1]]), reservation, .0, *scale)[2].item()
+
+    # 25 mm from path, hand or robot exclusion boundary for a 20 mm obstacle.
+    for x in (.045, -.128, .128):
+        assert not allowed(x, 0., 1.5)
+        assert allowed(x, 0., 1.) and allowed(x, 0., .5) and allowed(x, 0.)
+    assert allowed(.035, 0., .5) and not allowed(.035, 0., 1.)
+    for k in (.5, 1., 1.5):
+        assert not allowed(.185, .3, k)  # Shelf boundary
+        assert not allowed(.035, -.15, k)  # Target overlap
+        assert allowed(.175, .3, k)

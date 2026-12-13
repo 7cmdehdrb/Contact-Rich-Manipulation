@@ -239,3 +239,31 @@ class AfterFinalV1TestV1PPORunnerCfg(AfterFinalV1PPORunnerCfg):
 @configclass
 class AfterFinalV1TestV2PPORunnerCfg(AfterFinalV1PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_v1-test-v2'
+
+
+@configclass
+class AfterFinalV1PullV0PPORunnerCfg(AfterFinalV1TestV2PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v0'
+
+
+@configclass
+class AfterFinalV1PullV1PPORunnerCfg(AfterFinalV1TestV2PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v1'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.algorithm.gamma = .995
+
+
+@configclass
+class AfterFinalV1PullV2PPORunnerCfg(AfterFinalV1TestV2PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v2'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.algorithm.gamma = .995
+
+
+@configclass
+class AfterFinalV2PPORunnerCfg(AfterFinalV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v2'

@@ -253,3 +253,30 @@ class AfterFinalV1TestV2EnvCfg(AfterFinalV1EnvCfg):
 
     pull_half_angle_deg: float = 15.
     obstacle_cap_schedule: tuple = ((5000, 2), (8000, 4), (11000, 6), (14000, 8), (17000, 10))
+
+
+@configclass
+class AfterFinalV1PullV0EnvCfg(AfterFinalV1TestV2EnvCfg):
+    reach_near_radius: float = .25
+
+
+@configclass
+class AfterFinalV1PullV1EnvCfg(AfterFinalV1TestV2EnvCfg):
+    """Gamma-only experiment. Keep the original 10 cm reach radius."""
+
+
+@configclass
+class AfterFinalV1PullV2EnvCfg(AfterFinalV1TestV2EnvCfg):
+    reach_near_radius: float = .25
+
+
+@configclass
+class AfterFinalV2EnvCfg(AfterFinalV1EnvCfg):
+    """Anneal only the obstacle radius tested against reserved regions at reset."""
+
+    forbidden_radius_iterations: int = 10_000
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.forbidden_radius_iterations <= 0:
+            raise ValueError('forbidden_radius_iterations must be positive')

@@ -42,20 +42,20 @@ for(int k=0;k<needed;++k) {
     for(int candidate=0;candidate<points.shape[0];++candidate) {
         const float x=wp::index(points,candidate,0),y=wp::index(points,candidate,1);
         if(.2f-wp::abs(x)<radius||.5f-wp::abs(y)<radius)continue;
-        if(segment(x,y,sx,sy,gx,gy)-wp::index(expanded,row,0)<.5f*radius)continue;
+        if(segment(x,y,sx,sy,gx,gy)-wp::index(expanded,row,0)<forbidden_scale*radius)continue;
         bool valid=true;
         for(int piece=-1;piece<=1;++piece) {
             const float ox=major_x?(float)piece*(2.f/3.f)*hhx:0.f;
             const float oy=major_x?0.f:(float)piece*(2.f/3.f)*hhy;
             const float ax=hcx+ox,ay=hcy+oy,rx=ax-ex,ry=ay-ey;
-            if(triangle(x,y,ax,ay,sx+rx,sy+ry,gx+rx,gy+ry)-disk<.5f*radius){valid=false;break;}
+            if(triangle(x,y,ax,ay,sx+rx,sy+ry,gx+rx,gy+ry)-disk<forbidden_scale*radius){valid=false;break;}
         }
         if(!valid)continue;
         for(int arm=0;arm<robot_low.shape[1];++arm) {
             if(!wp::index(robot_enabled,row,arm))continue;
             const float dx=wp::max(wp::max(wp::index(robot_low,row,arm,0)-x,x-wp::index(robot_high,row,arm,0)),0.f);
             const float dy=wp::max(wp::max(wp::index(robot_low,row,arm,1)-y,y-wp::index(robot_high,row,arm,1)),0.f);
-            if(wp::sqrt(dx*dx+dy*dy)-.003f<.5f*radius){valid=false;break;}
+            if(wp::sqrt(dx*dx+dy*dy)-.003f<forbidden_scale*radius){valid=false;break;}
         }
         if(!valid)continue;
         for(int previous=0;previous<=k;++previous) {
@@ -79,7 +79,7 @@ def _pack_row(task: int, points: wp.array2d(dtype=float), start: wp.array2d(dtyp
               requested: wp.array(dtype=wp.int64), selected: wp.array2d(dtype=wp.int64),
               eef: wp.array2d(dtype=float), hand_center: wp.array2d(dtype=float), hand_half: wp.array2d(dtype=float),
               robot_low: wp.array3d(dtype=float), robot_high: wp.array3d(dtype=float),
-              robot_enabled: wp.array2d(dtype=bool), cell_margin: float,
+              robot_enabled: wp.array2d(dtype=bool), cell_margin: float, forbidden_scale: float,
               centers: wp.array3d(dtype=float), active: wp.array2d(dtype=bool), done: wp.array(dtype=bool)):
     ...
 
@@ -90,17 +90,17 @@ def _pack(points: wp.array2d(dtype=float), start: wp.array2d(dtype=float), goal:
           requested: wp.array(dtype=wp.int64), selected: wp.array2d(dtype=wp.int64),
           eef: wp.array2d(dtype=float), hand_center: wp.array2d(dtype=float), hand_half: wp.array2d(dtype=float),
           robot_low: wp.array3d(dtype=float), robot_high: wp.array3d(dtype=float),
-          robot_enabled: wp.array2d(dtype=bool), cell_margin: float,
+          robot_enabled: wp.array2d(dtype=bool), cell_margin: float, forbidden_scale: float,
           centers: wp.array3d(dtype=float), active: wp.array2d(dtype=bool), done: wp.array(dtype=bool)):
     _pack_row(wp.tid(), points, start, goal, radii, expanded, requested, selected,
               eef, hand_center, hand_half, robot_low, robot_high, robot_enabled,
-              cell_margin, centers, active, done)
+              cell_margin, forbidden_scale, centers, active, done)
 
 
 _pack.module.options['fuse_fp'] = False
 
 
-def pack_circles(points, start, goal, radii, expanded, requested, selected, reservation, cell_margin):
+def pack_circles(points, start, goal, radii, expanded, requested, selected, reservation, cell_margin, forbidden_scale=0.5):
     """One GPU launch; no N×4096 distance matrices or per-scene Python loops."""
     n, device = len(start), start.device
     centers = start.new_empty(n, 17, 2)
@@ -111,7 +111,7 @@ def pack_circles(points, start, goal, radii, expanded, requested, selected, rese
                reservation['robot_low'], reservation['robot_high'], reservation['robot_enabled'])
     wp.init()
     args = [wp.from_torch(value.contiguous()) for value in tensors]
-    args += [cell_margin, wp.from_torch(centers), wp.from_torch(active), wp.from_torch(done)]
+    args += [cell_margin, forbidden_scale, wp.from_torch(centers), wp.from_torch(active), wp.from_torch(done)]
     stream = wp.stream_from_torch(torch.cuda.current_stream(device)) if start.is_cuda else None
     wp.launch(_pack, dim=n, inputs=args, device=str(device), stream=stream)
     return centers, active, done
@@ -129,9 +129,11 @@ class GoalSpawnV7Layout(GoalSpawnV6Layout):
         offset, _ = self.target_geometry(ids)
         points = self.bounds.new_tensor([-.2, -.5])+torch.rand(
             (4096, 2), device=ids.device, generator=generator)*self.bounds.new_tensor([.4, 1.])
+        # Preserve the original nine-argument call for v1 scene recorders.
+        scale = (self.forbidden_scale,) if hasattr(self, 'forbidden_scale') else ()
         centers, active, complete = pack_circles(points, target+offset, goal+offset,
             self.radius[ids], self.expanded[ids], requested, selected,
-            self.hand_reservation, self.cell_margin)
+            self.hand_reservation, self.cell_margin, *scale)
         yaw = self.bounds.new_zeros(n, 17)
         yaw[:, 0] = self.target_yaw[ids]
         yaw.scatter_(1, selected, obstacle_yaw)

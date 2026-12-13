@@ -1,5 +1,9 @@
 # Inspire Sweep Baseline
 
+**After-Final-v1-Pull-v0·v1·v2**는 Test-v2의 당기기와 장애물 일정을 유지한다. Reaching 반경과 PPO gamma는 각각 25cm·0.98, 10cm·0.995, 25cm·0.995다. [환경 설명](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md)
+
+**Inspire-Sweep-After-Final-v2**는 v1에서 금지 구역 침범 판정용 장애물 반경만 0~10,000 iteration에 걸쳐 1.5r에서 0.5r로 선형 감소시킨다. [환경 설명](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md)
+
 **Inspire-Sweep-After-Final-v1-Test-v2**는 v1의 보상을 유지하고 선반 +X 방향 ±15°로만 당긴다. 장애물 요청 상한은 5,000 iter부터 3,000 iter마다 2개씩 늘어 17,000 iter에 10개가 된다. [환경 설명](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md)
 
 2026-12-11: **After-Final-v0 (기존 GoalSpawn-v7) 독립 CFG** 추가. `envs/prof_final_goal_spawn_envs.py`에서 직접 구성한다. 지정 HTML의4방향 시작,관측 OBB 중심에 대한12패드 cos² 평균(weight0.85),장애물 힘/변위 weight3배(직전2배), V6-test-v2의 LeakyReLU(.01) 인코더를 적용한다. 후속 장애물 슬롯은 BASE Y 오름차순으로 정렬하며 누락/인접 교환을 각각1%로 적용하고 빈 슬롯은 뒤에0으로 유지한다. [환경·실행 계약](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md) · [실제 학습·실패 주입 검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-12-11_goal_spawn_v7_implementation.md). 최종 학습 ID는 `Inspire-Sweep-After-Final-v0`,experiment는 `inspire_sweep_after_final_v0`이며 슬롯 초과는 작은 visible OBB 부피부터 제외한다. 최종GPU2048환경8회 평균7.52초/최대8.50초(권장7초 미달),회귀167개·native 검증 통과.
