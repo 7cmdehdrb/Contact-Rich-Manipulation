@@ -153,7 +153,8 @@ class GoalSpawnV6Layout(RevisionRandomYawSpawnLayout):
         return -extent-offset, extent-offset
 
     def sample_commands(self, ids, generator, spawn_radius=None, edge_clearance=.02,
-                        excluded_x_half_angle=0., min_goal_distance=.05, max_goal_distance=.15):
+                        excluded_x_half_angle=0., min_goal_distance=.05, max_goal_distance=.15,
+                        pull_half_angle_deg=None):
         if (spawn_radius is not None or excluded_x_half_angle != 0
                 or not all(math.isfinite(v) for v in (min_goal_distance, max_goal_distance, edge_clearance))
                 or edge_clearance < 0 or not 0 < min_goal_distance <= max_goal_distance):
@@ -177,7 +178,8 @@ class GoalSpawnV6Layout(RevisionRandomYawSpawnLayout):
             draws = torch.rand((len(selected), 4), device=ids.device, generator=generator)
             start = lower+draws[:, :2]*(upper-lower)
             end, valid = sample_wide_goals(start, goal_lower, goal_upper, min_goal_distance,
-                draws[:, 2], draws[:, 3], max_goal_distance, return_valid=True)
+                draws[:, 2], draws[:, 3], max_goal_distance, return_valid=True,
+                pull_half_angle_deg=pull_half_angle_deg)
             target[pending[valid]], goal[pending[valid]] = start[valid], end[valid]
             pending = pending[~valid]
             rounds += 1
@@ -385,10 +387,17 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     """
     layout, rng = env._fast_layout, env._revision_layout_rng
     n = len(ids)
+    if hasattr(env.cfg, 'pull_half_angle_deg'):
+        command_params = dict(command_params, pull_half_angle_deg=env.cfg.pull_half_angle_deg)
     target, goal = layout.sample_commands(ids, rng, **command_params)
     limit = getattr(env.cfg, 'max_obstacles', 6)
+    # Keep packing buffers at full capacity, even during the empty stage.
+    cap = limit
+    if hasattr(env.cfg, 'obstacle_cap_schedule'):
+        cap = min(limit, max((count for start, count in env.cfg.obstacle_cap_schedule
+                              if env.learning_iteration >= start), default=0))
     partial = getattr(env.cfg, 'allow_partial_packing', False)
-    requested = torch.randint(0, limit+1, (n,), device=ids.device, generator=rng)
+    requested = torch.randint(0, cap+1, (n,), device=ids.device, generator=rng)
     selected = torch.rand((n, 16), device=ids.device, generator=rng).argsort(-1)[:, :limit]+1
     budget = requested.clone() if partial else requested
     obstacle_yaw = torch.rand((n, limit), device=ids.device, generator=rng)*2*math.pi-math.pi

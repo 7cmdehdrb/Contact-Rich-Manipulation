@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 
 def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw, maximum=None,
-                      *, return_valid=False):
+                      *, return_valid=False, pull_half_angle_deg=None):
     """Uniform feasible angle and ray distance, without rejecting start points.
 
     Split the circle at its (at most eight) rectangle intersections. Duplicate
@@ -20,11 +20,18 @@ def sample_wide_goals(target, lower, upper, minimum, angle_draw, distance_draw, 
     angles = torch.cat((ax, tau-ax, ay.remainder(tau), (math.pi-ay).remainder(tau)), -1)
     exists = torch.cat((x.abs() <= 1, x.abs() <= 1, y.abs() <= 1, y.abs() <= 1), -1)
     angles = torch.where(exists, angles, 0.)
+    if pull_half_angle_deg is not None:
+        half = math.radians(pull_half_angle_deg)
+        if not 0 < half < math.pi / 2:
+            raise ValueError('Pull half angle must be between 0 and 90 degrees')
+        angles = torch.cat((angles, target.new_tensor([half, tau-half]).expand(len(target), 2)), -1)
     cuts = torch.cat((target.new_zeros(len(target), 1), angles,
                       target.new_full((len(target), 1), tau)), -1).sort(-1).values
     mid = (cuts[:, 1:]+cuts[:, :-1])/2
     endpoint = target[:, None]+minimum*torch.stack((mid.cos(), mid.sin()), -1)
     allowed = ((endpoint >= lower[:, None]) & (endpoint <= upper[:, None])).all(-1)
+    if pull_half_angle_deg is not None:
+        allowed &= (mid <= half) | (mid >= tau-half)
     lengths = (cuts[:, 1:]-cuts[:, :-1])*allowed
     cumulative = lengths.cumsum(-1)
     total = cumulative[:, -1]

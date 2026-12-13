@@ -245,3 +245,11 @@ class AfterFinalV1TestV1EnvCfg(AfterFinalV1EnvCfg):
         super().__post_init__()
         self.rewards.obstacle_contact.weight = -0.24
         self.rewards.obstacle_displacement.weight = -3.0
+
+
+@configclass
+class AfterFinalV1TestV2EnvCfg(AfterFinalV1EnvCfg):
+    """Pull toward the robot (+X) with progressively more clutter."""
+
+    pull_half_angle_deg: float = 15.
+    obstacle_cap_schedule: tuple = ((5000, 2), (8000, 4), (11000, 6), (14000, 8), (17000, 10))

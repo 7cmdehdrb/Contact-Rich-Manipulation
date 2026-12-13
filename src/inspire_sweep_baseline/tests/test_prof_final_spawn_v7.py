@@ -128,6 +128,23 @@ def test_fused_circle_packing_matches_torch_reference(load_mdp):
         torch.testing.assert_close(cuda[0].cpu()[active], centers[active], atol=0., rtol=0.)
 
 
+def test_after_final_v1_pull_sector_and_parent_sampling(load_mdp):
+    m = module('prof_final_goal_spawn_layout')
+    bounds = torch.zeros(512, 17, 2, 3)
+    bounds[..., 1, :] = torch.tensor([.04, .04, .08])
+    layout = m.GoalSpawnV7Layout(bounds, torch.ones(512, 17), spawn_extra_inset=0.)
+    ids = torch.arange(0, 512, 2)
+    start, goal = layout.sample_commands(ids, torch.Generator().manual_seed(42), pull_half_angle_deg=15.)
+    delta = goal - start
+    angle = torch.atan2(delta[:, 1], delta[:, 0]).rad2deg()
+    assert -15.0001 <= angle.min() < -14 and 14 < angle.max() <= 15.0001
+    assert ((delta.norm(dim=1) >= .049999) & (delta.norm(dim=1) <= .150001)).all()
+    low, high = layout.workspace_bounds(ids)
+    assert ((goal >= low - 1e-6) & (goal <= high + 1e-6)).all()
+    start, goal = layout.sample_commands(ids, torch.Generator().manual_seed(42))
+    assert (goal[:, 0] < start[:, 0]).any()
+
+
 def test_after_final_v1_partial_packing_preserves_valid_prefix(load_mdp, monkeypatch):
     m = module('prof_final_goal_spawn_layout')
     bounds = torch.zeros(2, 17, 2, 3)
