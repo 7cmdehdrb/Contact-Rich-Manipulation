@@ -29,12 +29,17 @@ def precision_sweep_retreat(env):
     return env._stabilize_state.precision_retreat / env.step_dt
 
 
-def combined_action_rate_l2(env, max_cost_per_group=100.):
-    """Merge Arm/Hand logging while preserving each original group's ceiling."""
+def combined_action_rate_l2(env, max_cost_per_group=100., hand_scale=1.):
+    """Scale the hand contribution after independently capping both groups."""
     from .sweep_simple import finger_action_rate_l2
 
     return (finger_action_rate_l2(env, 'arm', max_cost_per_group)
-            + finger_action_rate_l2(env, 'hand', max_cost_per_group))
+            + hand_scale * finger_action_rate_l2(env, 'hand', max_cost_per_group))
+
+
+def pull_shelf_failure(env):
+    """Charge the current shelf termination once, including displacement-only failures."""
+    return env.termination_manager.get_term('shelf_failure').float() / env.step_dt
 
 
 def combined_joint_velocity_l2(env, arm_asset_cfg, hand_asset_cfg, max_cost_per_group=100.):

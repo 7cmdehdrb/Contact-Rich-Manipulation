@@ -23,7 +23,7 @@ from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
 )
 from ..mdp.rewards.prof_final_goal_spawn import (
-    AfterFinalV1PullV4RewardsCfg, AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg,
+    AfterFinalV1PullV3RewardsCfg, AfterFinalV1PullV4RewardsCfg, AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg,
 )
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
 
@@ -275,8 +275,9 @@ class AfterFinalV1PullV2EnvCfg(AfterFinalV1TestV2EnvCfg):
 
 @configclass
 class AfterFinalV1PullV3EnvCfg(AfterFinalV1PullV1EnvCfg):
-    """Pull-v1 rewards with the shared right-sector and optional left-obstacle layout."""
+    """Shared pull layout, reduced hand action-rate cost and calibrated shelf cutoff."""
 
+    rewards: AfterFinalV1PullV3RewardsCfg = AfterFinalV1PullV3RewardsCfg()
     obstacle_cap_schedule: tuple = ((0, 10),)
     right_sector_angle_deg: float = 120.
     right_sector_extra_m: float = .12
@@ -287,6 +288,8 @@ class AfterFinalV1PullV3EnvCfg(AfterFinalV1PullV1EnvCfg):
 
     def __post_init__(self):
         super().__post_init__()
+        # Midpoint of horizontal-hand contact medians (palm up 35 mm, thumb up 45 mm).
+        self.terminations.shelf_failure.params['wrist_clearance'] = .040
         stages = self.forbidden_radius_schedule
         if (not stages or stages[0][0] != 0
                 or any(b[0] <= a[0] for a, b in zip(stages, stages[1:]))

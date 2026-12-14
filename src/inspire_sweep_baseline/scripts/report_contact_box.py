@@ -48,6 +48,17 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def terminal_pairs(load, separation):
+    """Only object pairs. Require load and proximity together, including the final tick."""
+    i, j = np.triu_indices(8, 1)
+    force = load[..., i, j]
+    gap = separation[..., i, j]
+    near = gap <= .0001
+    bearing = near & (force > .01)
+    held = bearing[-1] & (bearing.mean(axis=0) >= .90)
+    return i, j, near, bearing, held
+
+
 def summarize(out, data):
     t, vel = data["t"], data["vel"]
     for key, array in data.items():
@@ -90,9 +101,14 @@ def summarize(out, data):
         after[j:] |= impact[:-j]
     rise = np.where(after & active[:, None, None], vz, 0.).max(axis=0)
     relative = com - data["box"][:, :, None]
-    outside = ((np.abs(relative[..., 0]) > .30) | (np.abs(relative[..., 1]) > .24)
-               | (relative[..., 2] < 0.) | (relative[..., 2] > .40)).any(axis=0)
-    cases, objects = [], []
+    width, length, height = data.get("inner_m", (.60, .48, .40))
+    outside = ((np.abs(relative[..., 0]) > width/2) | (np.abs(relative[..., 1]) > length/2)
+               | (relative[..., 2] < 0.) | (relative[..., 2] > height)).any(axis=0)
+    cases, objects, pairs = [], [], []
+    if "separation" in data:
+        i1, i2, near, bearing, held = terminal_pairs(load[tail], data["separation"][tail])
+        tail_force = load[tail][:, :, i1, i2]
+        tail_gap = data["separation"][tail][:, :, i1, i2]
     for b, (seed, target) in enumerate(zip(data["seed"], data["speed"])):
         key = dict(case=b, seed=seed, speed_m_s=target)
         mechanical = energy[t >= 0, b]
@@ -114,6 +130,22 @@ def summarize(out, data):
             worst_v_rms_mm_s=1000*rms_v[b].max(), worst_w_rms_rad_s=rms_w[b].max(),
             worst_ac_v_mm_s=1000*ac_v[b].max(), worst_ac_w_rad_s=ac_w[b].max(),
             worst_com_span_mm=1000*span[b].max(), span_from_5s_mm=1000*late[b].max()))
+        if "separation" in data:
+            partners = [[] for _ in range(8)]
+            for k, (left, right) in enumerate(zip(i1, i2)):
+                if held[b, k]:
+                    partners[left].append(str(data["names"][right]))
+                    partners[right].append(str(data["names"][left]))
+                pairs.append(dict(**key, a=data["names"][left], b=data["names"][right],
+                    near_fraction=near[:, b, k].mean(), bearing_fraction=bearing[:, b, k].mean(),
+                    held=held[b, k], end_load_N=tail_force[-1, b, k],
+                    mean_load_N=tail_force[:, b, k].mean(),
+                    end_gap_mm=1000*tail_gap[-1, b, k] if tail_gap[-1, b, k] < 1. else ""))
+            cases[-1].update(held_pairs=held[b].sum(), held_objects=sum(map(bool, partners)),
+                            final_near_pairs=near[-1, b].sum(),
+                            tail_pair_depth_mm=depth[tail, b, :, :8].max()*1000,
+                            tail_depth_mm=depth[tail, b].max()*1000,
+                            loaded_settled=bool(held[b].any() and np.isfinite(settled[b]).all() and not outside[b].any()))
         for i, name in enumerate(data["names"]):
             peak = np.where(active, contact[:, b, i], -1).argmax()
             squeeze = np.where(active, summed[:, b, i], -1).argmax()
@@ -137,6 +169,12 @@ def summarize(out, data):
                 final_v_max_mm_s=1000*v[tail, b, i].max(), final_w_max_rad_s=w[tail, b, i].max(),
                 final_contact_N=contact[tail, b, i].mean(), final_normal_N=normal[tail, b, i].mean(),
                 final_drift_mm=1000*norm(com[-1, b, i]-com[tail, b, i][0])))
+            if "separation" in data:
+                objects[-1].update(held_partners="|".join(partners[i]),
+                    tail_pair_depth_mm=depth[tail, b, i, :8].max()*1000,
+                    tail_depth_mm=depth[tail, b, i].max()*1000)
+    if pairs:
+        write_csv(out / "pairs.csv", pairs)
     write_csv(out / "cases.csv", cases)
     write_csv(out / "objects.csv", objects)
     print("Settled", np.isfinite(settled).sum(), "/", settled.size, flush=True)

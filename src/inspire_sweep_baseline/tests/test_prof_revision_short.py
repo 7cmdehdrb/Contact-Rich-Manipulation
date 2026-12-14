@@ -237,6 +237,33 @@ def test_v2_episode_cost_cap_preserves_small_damage_and_step_independence(load_m
     torch.testing.assert_close(cost, torch.full((2,), 100.))
 
 
+def test_pull_action_rate_scales_hand_after_independent_caps(load_mdp):
+    from types import SimpleNamespace
+
+    m = importlib.import_module('_baseline_cpu_pkg.mdp.reward_functions.prof_revision')
+    prev = torch.full((4, 12), .5)
+    action = prev.clone()
+    action[:, 0] += torch.tensor([2., 0., 2., 12.])
+    action[:, 6] -= torch.tensor([0., 3., 12., 12.])
+    env = SimpleNamespace(action_manager=SimpleNamespace(action=action, prev_action=prev))
+    torch.testing.assert_close(m.combined_action_rate_l2(env), torch.tensor([4., 9., 104., 200.]))
+    torch.testing.assert_close(m.combined_action_rate_l2(env, hand_scale=.5),
+                               torch.tensor([4., 4.5, 54., 150.]))
+
+
+@pytest.mark.parametrize('dt', [.01, .02, .04])
+def test_pull_shelf_cost_tracks_only_current_termination(load_mdp, dt):
+    from types import SimpleNamespace
+
+    m = importlib.import_module('_baseline_cpu_pkg.mdp.reward_functions.prof_revision')
+    mask = torch.tensor([True, False])
+    terms = {'shelf_failure': mask}
+    env = SimpleNamespace(step_dt=dt, termination_manager=SimpleNamespace(get_term=terms.__getitem__))
+    torch.testing.assert_close(-75. * m.pull_shelf_failure(env) * dt, torch.tensor([-75., 0.]))
+    mask.zero_()
+    torch.testing.assert_close(m.pull_shelf_failure(env), torch.zeros(2))
+
+
 def test_pull_v4_displacement_uses_aggregate_tangent_and_peak_increments(load_mdp):
     m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
     kwargs = dict(free=0., scale=.01, max_cost=100., linear_after_m=.015)

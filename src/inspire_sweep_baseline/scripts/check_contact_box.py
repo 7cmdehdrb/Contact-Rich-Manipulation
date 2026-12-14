@@ -14,14 +14,50 @@ import numpy as np
 
 TASK = "Inspire-Sweep-After-Final-v1-Pull-v4"
 PRE, DRIVE = 2, 3
-PARTS = {  # size, position relative to top center of floor
-    "floor": ((.66, .54, .03), (0, 0, -.015)),
-    "west": ((.03, .54, .40), (-.315, 0, .20)),
-    "east": ((.03, .54, .40), (.315, 0, .20)),
-    "south": ((.60, .03, .40), (0, -.255, .20)),
-    "north": ((.60, .03, .40), (0, .255, .20)),
-    "block": ((.08, .10, .10), (0, 0, .05)),
-}
+STANDARD = (.60, .48, .40)
+TIGHT = (.27, .24, .65)
+
+
+def bin_parts(inner):
+    x, y, z = inner
+    return {
+        "floor": ((x+.06, y+.06, .03), (0, 0, -.015)),
+        "west": ((.03, y+.06, z), (-(x+.03)/2, 0, z/2)),
+        "east": ((.03, y+.06, z), ((x+.03)/2, 0, z/2)),
+        "south": ((x, .03, z), (0, -(y+.03)/2, z/2)),
+        "north": ((x, .03, z), (0, (y+.03)/2, z/2)),
+        "block": ((.08, .10, .10), (0, 0, .05)),
+    }
+
+
+PARTS = bin_parts(STANDARD)
+
+
+def tight_layout(bounds, seed):
+    """Load a second layer under gravity, without initial AABB overlaps."""
+    half = (bounds[:, 1]-bounds[:, 0])/2
+    xy = np.zeros((8, 2))
+    # Cube and bottle flank the fixed block. Cartons go either side of this row.
+    xy[1, 0], xy[3, 0] = .041+half[1, 0], -.041-half[3, 0]
+    row = max(.05, half[1, 1], half[3, 1])+.001
+    xy[4, 1], xy[5, 1] = row+half[4, 1], -row-half[5, 1]
+    # Center two pairs left/right, first pairing widest with narrowest.
+    a, b, c, d = sorted((0, 2, 6, 7), key=lambda i: half[i, 0])
+    for sign, (i, j) in zip((-1, 1), ((a, d), (b, c))):
+        xy[i, 0], xy[j, 0] = -half[j, 0]-.0005, half[i, 0]+.0005
+        xy[[i, j], 1] = sign*(max(half[i, 1], half[j, 1])+.0005)
+    xy *= [(-1)**int(seed % 2), (-1)**int((seed//2) % 2)]
+    centers = np.column_stack((xy, half[:, 2]))
+    centers[[0, 2, 6, 7], 2] += 2*half[[1, 3, 4, 5], 2].max()+.001
+    if (np.abs(xy)+half[:, :2] >= np.array(TIGHT[:2])/2).any() or (
+            centers[:, 2]+half[:, 2] >= TIGHT[2]).any():
+        raise ValueError(f"Seed {seed} does not fit the tight bin")
+    positions = np.vstack((centers, (0., 0., .05)))
+    sizes = np.vstack((half, (.04, .05, .05)))
+    i, j = np.triu_indices(9, 1)
+    if ((np.abs(positions[i]-positions[j])-sizes[i]-sizes[j]).max(axis=1) < .00099).any():
+        raise ValueError("Tight layout has insufficient initial clearance")
+    return centers-bounds.mean(axis=1)
 
 
 def waveform(hz):
@@ -86,7 +122,7 @@ def packed_layout(bounds, seed):
     return centers[:8] - bounds.mean(axis=1)
 
 
-def spawn(cfg, origins, seeds, packed):
+def spawn(cfg, origins, seeds, packed, *, tight=False, wall_collision=None):
     import isaaclab.sim as sim
     from pxr import UsdPhysics, Gf
     from inspire_sweep_baseline.assets import revision_spawners as assets
@@ -103,10 +139,10 @@ def spawn(cfg, origins, seeds, packed):
         parent = f"/World/trial_{b:03}"
         sim.create_prim(parent, "Xform")
         walls = []
-        for name, (size, offset) in PARTS.items():
+        for name, (size, offset) in bin_parts(TIGHT if tight else STANDARD).items():
             path = f"{parent}/{name}"
             wall = sim.CuboidCfg(
-                size=size, collision_props=spawns[0].collision_props.copy(),
+                size=size, collision_props=(wall_collision or spawns[0].collision_props).copy(),
                 rigid_props=sim.RigidBodyPropertiesCfg(disable_gravity=True, sleep_threshold=0.,
                                                        linear_damping=0., angular_damping=0.),
                 mass_props=sim.MassPropertiesCfg(mass=1e8),
@@ -122,8 +158,9 @@ def spawn(cfg, origins, seeds, packed):
         cells = rng.permutation([(x, y) for x in (-.195, 0., .195)
                                  for y in (-.16, 0., .16) if x or y])
         draws = [(rng.uniform(*sp.scale_range), rng.uniform(-.09, .09)) for sp in spawns]
-        if packed:
-            positions = packed_layout(base * np.array(draws)[:, :1, None], seed)
+        if packed or tight:
+            layout = tight_layout if tight else packed_layout
+            positions = layout(base * np.array(draws)[:, :1, None], seed)
         trial = []
         for i, (source, xy) in enumerate(zip(spawns, cells)):
             sp = source.copy()
@@ -139,7 +176,7 @@ def spawn(cfg, origins, seeds, packed):
                 raise ValueError(f"Insufficient initial cell clearance for {names[i]} at {scale}")
             center = xy - rot @ bound[:, :2].mean(axis=0)
             pos = origin + [*center, -bound[0, 2]]
-            if packed:
+            if packed or tight:
                 pos, yaw = origin + positions[i], 0.
             path = f"{parent}/obj_{i}"
             sp.func(path, sp, translation=tuple(pos),
@@ -179,14 +216,15 @@ def read_contacts(view, dt):
             or (offsets + n > view.max_contact_data_count).any()):
         raise RuntimeError("PhysX contact buffer overflow")
     pair = np.zeros(count.shape, np.float32)
-    depth = np.zeros_like(pair)
+    # One metre means no reported point; preserve small positive separations.
+    minimum = np.ones_like(pair)
     if len(n):
         begin = end - n
         ids = np.repeat(offsets - begin, n) + np.arange(end[-1])
         signed = sep.cpu().numpy().ravel()[ids]
         pair[rows, cols] = np.add.reduceat(np.abs(force.cpu().numpy().ravel()[ids]), begin)
-        depth[rows, cols] = np.maximum(0., -np.minimum.reduceat(signed, begin))
-    return pair, depth, n.sum()
+        minimum[rows, cols] = np.minimum.reduceat(signed, begin)
+    return pair, minimum, n.sum()
 
 
 def run(args):
@@ -203,7 +241,11 @@ def run(args):
         raise FileExistsError(f"Use a new output directory: {out}")
     cfg = load_cfg_from_registry(TASK, "env_cfg_entry_point")
     cfg.sim.device = args.device
-    cfg.sim.dt /= args.subdivide
+    if args.tight:
+        cfg.sim.dt = .01
+        cfg.sim.physx.solver_type = 1
+    else:
+        cfg.sim.dt /= args.subdivide
     dt = cfg.sim.dt
     hz = round(1/dt)
     assert np.isclose(dt*hz, 1.)
@@ -214,16 +256,35 @@ def run(args):
         cfg.sim.physx.solver_type = 0
     if args.velocity_iterations is not None:
         cfg.sim.physx.min_velocity_iteration_count = args.velocity_iterations
+    if args.external_each_iteration:
+        cfg.sim.physx.enable_external_forces_every_iteration = True
+    if args.position_only:
+        cfg.sim.physx.max_velocity_iteration_count = 0
+    if args.correlation is not None:
+        cfg.sim.physx.friction_correlation_distance = args.correlation
+    if args.tight and (dt != .01 or cfg.sim.physx.solver_type != 1):
+        raise ValueError("Tight trials require TGS at 100 Hz")
     sim_ctx = sim.SimulationContext(cfg.sim)
     seeds = np.repeat(args.seeds, len(args.speeds))
     speeds = np.tile(args.speeds, len(args.seeds))
     b = len(seeds)
     k = math.ceil(math.sqrt(b))
     origins = np.array([((i % k - (k-1)/2)*1.8, (i // k - (k-1)/2)*1.8, 0.) for i in range(b)])
-    if args.angular_damping is not None:
-        for asset in cfg.scene.object_collection.rigid_objects.values():
-            asset.spawn.rigid_props.angular_damping = args.angular_damping
-    paths, fixtures, filters, bounds, scales, names = spawn(cfg, origins, seeds, args.packed)
+    objects = cfg.scene.object_collection.rigid_objects
+    wall_collision = objects["obstacle_0"].spawn.collision_props.copy()
+    overrides = dict(angular_damping=args.angular_damping,
+                     max_depenetration_velocity=args.depenetration,
+                     solver_position_iteration_count=args.object_position_iterations,
+                     solver_velocity_iteration_count=args.object_velocity_iterations)
+    # A single prototype set is shared within a stage. Set properties BEFORE construction.
+    for asset in objects.values():
+        for key, value in overrides.items():
+            if value is not None:
+                setattr(asset.spawn.rigid_props, key, value)
+        if args.contact_offset is not None:
+            asset.spawn.collision_props.contact_offset = args.contact_offset
+    paths, fixtures, filters, bounds, scales, names = spawn(
+        cfg, origins, seeds, args.packed, tight=args.tight, wall_collision=wall_collision)
     print("Spawned", b, "open boxes", names, flush=True)
     sim_ctx.reset()
     sv = SimulationManager.get_physics_sim_view()
@@ -241,6 +302,27 @@ def run(args):
     torch.testing.assert_close(obj.get_masses().cpu(), mass)
     torch.testing.assert_close(obj.get_inertias().cpu(), inertia)
     assert not obj.get_disable_gravities().any()
+    runtime = {}
+    if args.tight:
+        from pxr import PhysxSchema
+        stage = sim.get_current_stage()
+        for path in paths:
+            api = PhysxSchema.PhysxRigidBodyAPI(stage.GetPrimAtPath(path))
+            applied = dict(angular_damping=api.GetAngularDampingAttr().Get(),
+                           max_depenetration_velocity=api.GetMaxDepenetrationVelocityAttr().Get(),
+                           solver_position_iteration_count=api.GetSolverPositionIterationCountAttr().Get(),
+                           solver_velocity_iteration_count=api.GetSolverVelocityIterationCountAttr().Get(),
+                           sleep_threshold=api.GetSleepThresholdAttr().Get())
+            if applied["sleep_threshold"] != 0. or any(
+                    not np.isclose(applied[k], v) for k, v in overrides.items() if v is not None):
+                raise ValueError(f"Unexpected rigid body parameters on {path}: {applied}")
+            if runtime and runtime != applied:
+                raise ValueError(f"Inconsistent body settings on {path}: {applied} vs {runtime}")
+            runtime = applied
+        for bodies, expected in ((obj, objects['obstacle_0'].spawn.collision_props), (walls, wall_collision)):
+            np.testing.assert_allclose(bodies.get_contact_offsets()[:, 0].cpu().numpy(), expected.contact_offset, atol=1.e-7)
+            np.testing.assert_allclose(bodies.get_rest_offsets()[:, 0].cpu().numpy(), expected.rest_offset, atol=1.e-7)
+        print("Tight TGS body parameters", runtime, flush=True)
     materials = set_materials(obj, friction)
     floor_mat = set_materials(walls, floor)
     start = walls.get_transforms().clone()
@@ -248,7 +330,8 @@ def run(args):
     indices = torch.arange(walls.count, dtype=torch.int32, device=start.device)
     drive = waveform(hz)[:, None] * speeds[None, :, None]
     shifts = torch.as_tensor(np.repeat(drive, len(PARTS), axis=1), dtype=start.dtype, device=start.device)
-    props = dict(names=np.array(names), filters=np.array([*names, *PARTS]), seed=seeds,
+    inner = TIGHT if args.tight else STANDARD
+    props = dict(names=np.array(names), filters=np.array([*names, *PARTS]), seed=seeds, inner_m=np.asarray(inner),
                  speed=speeds, origins=origins, dt=dt, gravity=np.array(cfg.sim.gravity),
                  scale=scales.reshape(b, 8), bounds=bounds.reshape(b, 8, 2, 3),
                  mass=mass.numpy().reshape(b, 8), inertia=inertia.numpy().reshape(b, 8, 3, 3),
@@ -257,7 +340,8 @@ def run(args):
     # 'spawn' is the source template. Active bodies use gravity from tick one
     # and the contact-sensor helper sets sleep_threshold to zero.
     (out / "config.json").write_text(json.dumps(dict(
-        task=TASK, args=vars(args), sim=cfg.sim.to_dict(), parts=PARTS,
+        task=TASK, args=vars(args), sim=cfg.sim.to_dict(), parts=bin_parts(inner), inner_m=inner,
+        body_readback=runtime, fixture_collision=wall_collision.to_dict(),
         spawn=cfg.scene.object_collection.rigid_objects["obstacle_0"].spawn.to_dict(),
         active_bodies=dict(disable_gravity=False, sleep_threshold=0., properties="trace.npz"),
         fixture_mass_kg=1.e8, fixture_inertia_diagonal_kg_m2=1.e8,
@@ -290,17 +374,19 @@ def run(args):
         pose[:, :, :3] -= origins[:, None]
         vel = obj.get_velocities().cpu().numpy().copy().reshape(b, 8, 6)
         normal = sensors.get_net_contact_forces(dt).cpu().numpy().copy().reshape(b, 8, 3)
-        pair, depth, count = read_contacts(sensors, dt)
+        pair, separation, count = read_contacts(sensors, dt)
         peak_count = max(peak_count, int(count))
         samples.append((post/hz, measured[:, 0].copy(), pose, vel, normal,
-                        pair.reshape(b, 8, -1), depth.reshape(b, 8, -1)))
+                        pair.reshape(b, 8, -1), separation.reshape(b, 8, -1)))
         if step % hz == 0:
             print(f"t={post/hz:+.0f}s max v={np.linalg.norm(vel[..., :3], axis=-1).max():.6f} "
                   f"w={np.linalg.norm(vel[..., 3:], axis=-1).max():.6f}", flush=True)
             if post >= args.min_post*hz and quiet(np.stack([r[3] for r in samples[-2*hz:]])).all():
                 break
-    for key, values in zip(("t", "box", "pose", "vel", "normal", "pair_load", "depth"), zip(*samples)):
+    for key, values in zip(("t", "box", "pose", "vel", "normal", "pair_load", "separation"), zip(*samples)):
         props[key] = np.stack(values)
+    samples.clear()
+    props["depth"] = np.maximum(0., -props["separation"])
     # Impulse balance for unactuated, gravity-enabled COMs. Includes friction
     # and any numerical velocity corrections. Compare with direct normal data.
     dv = np.diff(props["vel"][..., :3], axis=0, prepend=np.zeros_like(props["vel"][:1, ..., :3]))
@@ -320,8 +406,17 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--speeds", type=float, nargs="+", required=True, help="Peak horizontal speeds in m/s")
     p.add_argument("--seeds", type=int, nargs="+", default=[41, 42, 43])
-    p.add_argument("--packed", action="store_true", help="Sustained contact with one stacked pair")
+    layout = p.add_mutually_exclusive_group()
+    layout.add_argument("--packed", action="store_true", help="Sustained contact with one stacked pair")
+    layout.add_argument("--tight", action="store_true", help="Compact two-layer bin, fixed TGS and 10 ms")
     p.add_argument("--angular-damping", type=float, help="Optional test-only damping in 1/s")
+    p.add_argument("--depenetration", type=float, help="Object max depenetration velocity in m/s")
+    p.add_argument("--contact-offset", type=float, help="Object contact offset in m, fixtures unchanged")
+    p.add_argument("--object-position-iterations", type=int, choices=range(1, 65), metavar="N")
+    p.add_argument("--object-velocity-iterations", type=int, choices=range(1, 17))
+    p.add_argument("--external-each-iteration", action="store_true")
+    p.add_argument("--position-only", action="store_true", help="Scene clamp: zero extra velocity iterations")
+    p.add_argument("--correlation", type=float, help="Scene friction correlation distance in m")
     p.add_argument("--subdivide", type=int, default=1, choices=(1, 2, 4))
     solver = p.add_mutually_exclusive_group()
     solver.add_argument("--tgs", action="store_true", help="External forces each TGS iteration and min. 4 velocity iterations")
@@ -332,6 +427,12 @@ def main():
     p.add_argument("--max-post", type=int, default=30, help="Censor time if still moving, in seconds")
     AppLauncher.add_app_launcher_args(p)
     args = p.parse_args()
+    if args.tight and (args.pgs or args.subdivide != 1):
+        p.error("--tight requires TGS and dt=0.01")
+    if args.position_only and (args.tgs or args.velocity_iterations or args.pgs):
+        p.error("Position-only clamp requires TGS and minimum velocity iterations of zero")
+    if any(v is not None and not 0 < v < float("inf") for v in (args.contact_offset, args.depenetration, args.correlation)):
+        p.error("Offsets, correlation distance and depenetration speed must be finite and positive")
     if args.angular_damping is not None and not 0 <= args.angular_damping < float("inf"):
         p.error("Angular damping must be finite and nonnegative")
     if not 2 <= args.min_post <= args.max_post or not all(0 <= x <= 4 for x in args.speeds):

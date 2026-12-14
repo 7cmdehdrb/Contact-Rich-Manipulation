@@ -1,7 +1,7 @@
 from ..reward_functions.stabilize_sweep import action_limit_excess
 from ..reward_functions.prof_revision import formation_sweep_progress
 from ..reward_functions.prof_revision import reaching, contact_formation, precision_sweep_progress, precision_sweep_retreat
-from ..reward_functions.prof_revision import combined_action_rate_l2, combined_joint_velocity_l2
+from ..reward_functions.prof_revision import combined_action_rate_l2, combined_joint_velocity_l2, pull_shelf_failure
 from ..reward_functions.prof_revision import obstacle_all_contact_load, obstacle_obb_displacement_increment
 from ..reward_functions.contact_sweep_clutter_fusion import active_object_tilt_cost
 from ...assets.robot import HAND_JOINT_NAMES
@@ -55,7 +55,16 @@ class AfterFinalV1RewardsCfg(ProfFinalGoalSpawnV7RewardsCfg):
 
 
 @configclass
-class AfterFinalV1PullV4RewardsCfg(AfterFinalV1RewardsCfg):
+class AfterFinalV1PullV3RewardsCfg(AfterFinalV1RewardsCfg):
+    """Shared Pull-v3/v4/v5 hand weighting and one-shot shelf failure cost."""
+
+    action_rate = RewTerm(func=combined_action_rate_l2, weight=-.03,
+                          params={'max_cost_per_group': 100., 'hand_scale': .5})
+    shelf_failure = RewTerm(func=pull_shelf_failure, weight=-75.)
+
+
+@configclass
+class AfterFinalV1PullV4RewardsCfg(AfterFinalV1PullV3RewardsCfg):
     """Keep the parent terms, parameters and progress-to-retreat ratio."""
 
     def __post_init__(self):
@@ -66,4 +75,3 @@ class AfterFinalV1PullV4RewardsCfg(AfterFinalV1RewardsCfg):
         self.joint_velocity.weight = -.015
         self.arm_action_limit.weight = -1.5
         self.hand_action_limit.weight = -1.5
-        self.shelf_failure.weight = -10.

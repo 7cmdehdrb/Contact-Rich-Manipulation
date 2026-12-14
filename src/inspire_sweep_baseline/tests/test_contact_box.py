@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_contact_box import packed_layout, waveform
-from report_contact_box import kinetic, oscillation, quiet, settlement
+from check_contact_box import TIGHT, bin_parts, packed_layout, tight_layout, waveform
+from report_contact_box import kinetic, oscillation, quiet, settlement, terminal_pairs
 
 
 @pytest.mark.parametrize("hz", (100, 200, 400))
@@ -48,3 +48,39 @@ def test_stacked_initial_clearance():
     bounds[2, 1, 0] = .30
     with pytest.raises(ValueError):
         packed_layout(bounds, 41)
+
+
+@pytest.mark.parametrize("seed", [41, 42, 43, 91, 92, 93, 121, 122, 123])
+def test_tight_two_layers_and_block_clearance(seed):
+    sizes = np.array([[80, 80, 100], [60, 80, 100], [101, 70, 100], [60, 60, 135],
+                      [99, 43.31, 129], [85.2, 41.5, 162], [76.4, 76.4, 115], [76.4, 76.4, 105]]) / 1000
+    rng = np.random.default_rng(seed)
+    rng.permutation(8)
+    sizes *= rng.uniform(.9, 1.5, (8, 2))[:, :1]
+    # Include non-centered mesh origins.
+    bounds = np.stack((-sizes*.2, sizes*.8), 1)
+    root = tight_layout(bounds, seed)
+    world = bounds+root[:, None]
+    assert np.all(np.abs(world[:, :, :2]) < np.array(TIGHT[:2])/2)
+    assert world[:, 0, 2].min() >= -1e-10 and world[:, 1, 2].max() < TIGHT[2]
+    block_size, block_xyz = map(np.array, bin_parts(TIGHT)["block"])
+    world = np.concatenate((world, [block_xyz+np.array([-.5, .5])[:, None]*block_size]))
+    i, j = np.triu_indices(9, 1)
+    gaps = np.maximum(world[i, 0]-world[j, 1], world[j, 0]-world[i, 1])
+    assert (gaps.max(axis=1) > .00099).all()
+
+
+def test_held_pairs_exclude_fixtures_recurrence_and_positive_gaps():
+    force = np.zeros((200, 1, 8, 14))
+    gap = np.ones_like(force)
+    force[:, :, :, 8:] = 1.  # Floor, walls, and block must not count.
+    gap[:, :, :, 8:] = 0.
+    force[:, 0, 0, 1:6] = 1.
+    gap[:, 0, 0, 1:6] = .00005
+    force[:20, 0, 0, 1] = 0.   # Exactly 90%, including the final step.
+    force[-1, 0, 0, 2] = 0.
+    gap[:, 0, 0, 3] = .0002
+    force[:21, 0, 0, 4] = 0.
+    force[:, 0, 0, 5] = .009
+    i, j, _, _, held = terminal_pairs(force, gap)
+    assert list(zip(i[held[0]], j[held[0]])) == [(0, 1)]
