@@ -21,7 +21,9 @@ from ..mdp.observation_functions.prof_final import (
 from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
 )
-from ..mdp.rewards.prof_final_goal_spawn import AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg
+from ..mdp.rewards.prof_final_goal_spawn import (
+    AfterFinalV1PullV3RewardsCfg, AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg,
+)
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
 
 
@@ -268,6 +270,34 @@ class AfterFinalV1PullV1EnvCfg(AfterFinalV1TestV2EnvCfg):
 @configclass
 class AfterFinalV1PullV2EnvCfg(AfterFinalV1TestV2EnvCfg):
     reach_near_radius: float = .25
+
+
+@configclass
+class AfterFinalV1PullV3EnvCfg(AfterFinalV1PullV1EnvCfg):
+    """Sample 0–10 obstacles and reduce reserved-area clearance in 2,500-iteration steps."""
+
+    obstacle_cap_schedule: tuple = ((0, 10),)
+    # Keep 1.5r through the 5,000 milestone. Each entry applies until the next reset stage.
+    forbidden_radius_schedule: tuple = (
+        (0, 1.5), (7_500, 1.1), (10_000, .7), (12_500, .6), (15_000, .5),
+    )
+    obstacle_displacement_linear_after_m: float = .015
+    rewards: AfterFinalV1PullV3RewardsCfg = AfterFinalV1PullV3RewardsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        stages = self.forbidden_radius_schedule
+        if (not stages or stages[0][0] != 0
+                or any(b[0] <= a[0] for a, b in zip(stages, stages[1:]))
+                or any(not math.isfinite(scale) or scale <= 0 for _, scale in stages)):
+            raise ValueError('forbidden_radius_schedule requires increasing starts from 0 and positive scales')
+        if not math.isfinite(self.obstacle_displacement_linear_after_m) or self.obstacle_displacement_linear_after_m <= 0:
+            raise ValueError('obstacle_displacement_linear_after_m must be finite and positive')
+
+
+@configclass
+class AfterFinalV1PullV4EnvCfg(AfterFinalV1PullV3EnvCfg):
+    reach_near_radius: float = .15
 
 
 @configclass

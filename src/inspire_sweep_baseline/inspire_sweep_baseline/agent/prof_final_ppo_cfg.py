@@ -265,5 +265,15 @@ class AfterFinalV1PullV2PPORunnerCfg(AfterFinalV1TestV2PPORunnerCfg):
 
 
 @configclass
+class AfterFinalV1PullV3PPORunnerCfg(AfterFinalV1PullV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v3'
+
+
+@configclass
+class AfterFinalV1PullV4PPORunnerCfg(AfterFinalV1PullV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v4'
+
+
+@configclass
 class AfterFinalV2PPORunnerCfg(AfterFinalV1PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_v2'

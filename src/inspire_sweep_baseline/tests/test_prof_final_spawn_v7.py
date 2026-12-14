@@ -180,9 +180,15 @@ def test_after_final_v1_sweep_round_trip(load_mdp):
     assert (forward <= backward).all()
 
 
-@pytest.mark.parametrize('iteration,scale', [(None, None), (0, 1.5), (5000, 1.), (10000, .5), (90000, .5)])
+@pytest.mark.parametrize('iteration,scale,staged', [
+    (None, None, False), (0, 1.5, False), (5000, 1., False), (10000, .5, False), (90000, .5, False),
+    (0, 1.5, True), (5000, 1.5, True), (7499, 1.5, True), (7500, 1.1, True),
+    (9999, 1.1, True), (10000, .7, True), (12499, .7, True), (12500, .6, True),
+    (14999, .6, True), (15000, .5, True), (90000, .5, True),
+])
 @pytest.mark.parametrize('failure', ['hand', 'packing', 'dense_visibility'])
-def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_mdp, monkeypatch, failure, iteration, scale):
+def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(
+        load_mdp, monkeypatch, failure, iteration, scale, staged):
     m = module('prof_final_revision_spawn')
     calls, packed = [], []
     budgets = []
@@ -218,8 +224,11 @@ def test_scene_search_resamples_past_old_budgets_without_losing_good_rows(load_m
     env = SimpleNamespace(_fast_layout=Layout(), _revision_layout_rng=torch.Generator().manual_seed(42),
         _goal_reset_rng=torch.Generator().manual_seed(137), num_envs=2,
         cfg=SimpleNamespace(obb_minimum_width=.02, obb_minimum_ratio=.2))
-    if iteration is not None:
-        env.learning_iteration = iteration
+    env.learning_iteration = iteration
+    if staged:
+        env.cfg.forbidden_radius_schedule = ((0, 1.5), (7500, 1.1), (10000, .7), (12500, .6), (15000, .5))
+        env.cfg.obstacle_cap_schedule = ((0, 10),)
+    elif iteration is not None:
         env.cfg.forbidden_radius_iterations = 10000
     if failure == 'dense_visibility':
         env.cfg.max_obstacles = 10

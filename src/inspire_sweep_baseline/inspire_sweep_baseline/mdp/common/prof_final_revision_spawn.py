@@ -393,7 +393,11 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     limit = getattr(env.cfg, 'max_obstacles', 6)
     # Keep packing buffers at full capacity, even during the empty stage.
     cap = limit
-    if hasattr(env.cfg, 'forbidden_radius_iterations'):
+    if hasattr(env.cfg, 'forbidden_radius_schedule'):
+        stages = env.cfg.forbidden_radius_schedule
+        layout.forbidden_scale = next((scale for start, scale in reversed(stages)
+                                       if env.learning_iteration >= start), stages[0][1])
+    elif hasattr(env.cfg, 'forbidden_radius_iterations'):
         progress = min(1.0, max(0.0, env.learning_iteration / env.cfg.forbidden_radius_iterations))
         layout.forbidden_scale = 1.5 - progress
     if hasattr(env.cfg, 'obstacle_cap_schedule'):
@@ -485,6 +489,6 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
         'Reset/initial_condition_max': condition.max(), 'Reset/hand_command_resamples': resamples/n,
         'Reset/target_visibility_rejections': visibility_rejections.float()/n,
         'Reset/hand_exterior_fallback_fraction': fallbacks/n}
-    if hasattr(env.cfg, 'forbidden_radius_iterations'):
+    if hasattr(layout, 'forbidden_scale'):
         env._initial_pose_metrics['Curriculum/forbidden_radius_scale'] = layout.forbidden_scale
     return local, yaw, active, goal-target, requested, desired, angles, pe, re

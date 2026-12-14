@@ -52,3 +52,18 @@ class AfterFinalV1RewardsCfg(ProfFinalGoalSpawnV7RewardsCfg):
     sweep_progress = RewTerm(func=formation_sweep_progress, weight=100.)
     sweep_retreat = RewTerm(func=precision_sweep_retreat, weight=-200.)
     contact_formation = None
+
+
+@configclass
+class AfterFinalV1PullV3RewardsCfg(AfterFinalV1RewardsCfg):
+    """Keep the parent terms, parameters and progress-to-retreat ratio."""
+
+    def __post_init__(self):
+        self.sweep_progress.weight = 150.
+        self.sweep_retreat.weight = -300.
+        self.reaching.weight = 4.9
+        self.action_rate.weight = -.01
+        self.joint_velocity.weight = -.015
+        self.arm_action_limit.weight = -1.5
+        self.hand_action_limit.weight = -1.5
+        self.shelf_failure.weight = -10.

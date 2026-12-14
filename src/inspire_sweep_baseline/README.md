@@ -1,5 +1,9 @@
 # Inspire Sweep Baseline
 
+**Inspire-Sweep-After-Final-v1-Pull-v4**는 Pull-v3의 Reaching 반경만 10cm에서 15cm로 늘린다. 접근 보상 계수 4.9와 목표 XY 성공 반경 3cm는 유지한다. [환경과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#after-final-v1-pull-v4)
+
+**Inspire-Sweep-After-Final-v1-Pull-v3**는 Pull-v1을 상속한다. 처음부터 장애물을 0~10개 요청한다. 금지 영역 판정 반경은 5,000회 시점까지 1.5r를 유지하고 이후 2,500회마다 줄여 15,000회에 0.5r가 된다. 조작·접근·동작·선반 실패 가중치를 조정하고 장애물 변위 비용은 1.5cm부터 선형으로 증가한다. [보상과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#after-final-v1-pull-v3)
+
 **After-Final-v1-Pull-v0·v1·v2**는 Test-v2의 당기기와 장애물 일정을 유지한다. Reaching 반경과 PPO gamma는 각각 25cm·0.98, 10cm·0.995, 25cm·0.995다. [환경 설명](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md)
 
 **Inspire-Sweep-After-Final-v2**는 v1에서 금지 구역 침범 판정용 장애물 반경만 0~10,000 iteration에 걸쳐 1.5r에서 0.5r로 선형 감소시킨다. [환경 설명](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md)

@@ -42,7 +42,8 @@ def displacement_potential(distance, free=.01, scale=.01):
     return ((distance-free).clamp_min(0.)/scale).square()
 
 
-def displacement_potential_increment(maximum, previous, free=.01, scale=.01, max_cost=None):
+def displacement_potential_increment(maximum, previous, free=.01, scale=.01, max_cost=None,
+                                     linear_after_m=None):
     if max_cost is None:
         # Preserve v1's original accounting exactly.
         return (displacement_potential(maximum, free, scale)
@@ -52,7 +53,13 @@ def displacement_potential_increment(maximum, previous, free=.01, scale=.01, max
     limit = free + scale*math.sqrt(max_cost)
     def total(distance):
         bounded = torch.nan_to_num(distance, nan=limit, posinf=limit, neginf=limit).clamp(0., limit)
-        return displacement_potential(bounded, free, scale).sum(-1).clamp_max(max_cost)
+        squared = displacement_potential(bounded, free, scale).sum(-1).clamp_max(max_cost)
+        if linear_after_m is None:
+            return squared
+        # Pull-v3: continue along the tangent of the aggregate squared distance.
+        # Transform both endpoints before differencing so substeps telescope.
+        k = linear_after_m / scale
+        return torch.where(squared <= k*k, squared, 2*k*squared.sqrt() - k*k)
     return (total(maximum)-total(previous)).clamp(0., max_cost)
 
 
@@ -141,7 +148,8 @@ class ObstacleProtection:
         self.displacement_increment.copy_(displacement_potential_increment(
             self.maximum, self.previous, env.cfg.obstacle_free_displacement_m,
             env.cfg.obstacle_displacement_scale_m,
-            getattr(env.cfg, 'obstacle_displacement_max_cost', None)))
+            getattr(env.cfg, 'obstacle_displacement_max_cost', None),
+            linear_after_m=getattr(env.cfg, 'obstacle_displacement_linear_after_m', None)))
 
     def metrics(self):
         return {'ObstacleProtection/contact_load_peak_n': self.loads.max(),

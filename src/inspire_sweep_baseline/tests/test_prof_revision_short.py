@@ -237,6 +237,25 @@ def test_v2_episode_cost_cap_preserves_small_damage_and_step_independence(load_m
     torch.testing.assert_close(cost, torch.full((2,), 100.))
 
 
+def test_pull_v3_displacement_uses_aggregate_tangent_and_peak_increments(load_mdp):
+    m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
+    kwargs = dict(free=0., scale=.01, max_cost=100., linear_after_m=.015)
+    cm = torch.tensor([0., 1., 1.499, 1.5, 1.501, 5., 2., 10., 12.], dtype=torch.float64)
+    peaks = cm.cummax(0).values[:, None] / 100
+    steps = m.displacement_potential_increment(peaks[1:], peaks[:-1], **kwargs)
+    expected = torch.tensor([1., 1.499**2, 2.25, 2.253, 12.75, 12.75, 27.75, 27.75],
+                            dtype=torch.float64)
+    torch.testing.assert_close(steps.cumsum(0), expected)
+    assert steps[5] == steps[-1] == 0.
+    # Two simultaneous 3 and 4 cm displacements have aggregate distance 5 cm.
+    both = torch.tensor([[.03, .04], [float('nan'), .01], [float('inf'), .01]])
+    start = torch.zeros_like(both)
+    penalty = -1.5 * m.displacement_potential_increment(both, start, **kwargs)
+    torch.testing.assert_close(penalty, torch.tensor([-19.125, -41.625, -41.625]))
+    original = m.displacement_potential_increment(both, start, free=0., max_cost=100.)
+    torch.testing.assert_close(original, torch.tensor([25., 100., 100.]))
+
+
 def test_v2_extreme_displacement_is_finite_at_reward_manager_boundary(load_mdp):
     from types import SimpleNamespace
     m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
