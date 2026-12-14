@@ -12,6 +12,18 @@ from ..curriculum_functions.contact_sweep_clutter_fusion_holding_osc_object_rand
 )
 
 
+def pull_obstacle_penalty_curriculum(rewards):
+    """Pull-v5 uses absolute Pull-v1 weights, including after a checkpoint rewind."""
+    terms = {}
+    for name in ('obstacle_contact', 'obstacle_displacement'):
+        weight = getattr(rewards, name).weight
+        # The first full interval after the 2,500 anchor ends at 5,000.
+        terms[name+'_weight'] = CurriculumTermCfg(func=reward_schedule, params={
+            'term_name': name, 'points': ((2_500, .1*weight), (20_000, weight)), 'interval': 2_500,
+        })
+    return terms
+
+
 @configclass
 class FinalCurriculumCfg:
     obstacle_population = CurriculumTermCfg(

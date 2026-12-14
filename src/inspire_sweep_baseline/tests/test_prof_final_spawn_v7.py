@@ -128,6 +128,131 @@ def test_fused_circle_packing_matches_torch_reference(load_mdp):
         torch.testing.assert_close(cuda[0].cpu()[active], centers[active], atol=0., rtol=0.)
 
 
+def test_pull_v5_penalties_follow_absolute_iteration(load_mdp, monkeypatch):
+    import sys
+    monkeypatch.setattr(sys.modules['isaaclab.managers'], 'CurriculumTermCfg', SimpleNamespace, raising=False)
+    make_terms = importlib.import_module('_baseline_cpu_pkg.mdp.curricula.final').pull_obstacle_penalty_curriculum
+    weights = {'obstacle_contact': -.12, 'obstacle_displacement': -1.5}
+    rewards = SimpleNamespace(**{name: SimpleNamespace(weight=w) for name, w in weights.items()})
+    terms = make_terms(rewards)
+    assert set(terms) == {name+'_weight' for name in weights}
+    live = {name: SimpleNamespace(weight=w) for name, w in weights.items()}
+    manager = SimpleNamespace(get_term_cfg=live.__getitem__, set_term_cfg=live.__setitem__)
+    env = SimpleNamespace(reward_manager=manager)
+    # Check each side of each milestone, partial resets and checkpoint jumps.
+    milestones = range(5_000, 20_001, 2_500)
+    for iteration in [0, *(i+d for i in milestones for d in (-1, 0)), 30_000, 5_000, 0, 17_500]:
+        env.learning_iteration = iteration
+        fraction = .1+.9*sum(iteration >= i for i in milestones)/7
+        for ids in (None, [1, 3]):
+            for term in terms.values():
+                term.func(env, ids, **term.params)
+            for name, weight in weights.items():
+                assert live[name].weight == pytest.approx(weight*fraction)
+                assert getattr(rewards, name).weight == weight
+
+
+@pytest.mark.parametrize('device', ['cpu', 'cuda'])
+def test_pull_shared_sector_union(load_mdp, device):
+    if device == 'cuda' and not torch.cuda.is_available():
+        pytest.skip('CUDA unavailable')
+    m = module('prof_final_goal_spawn_layout')
+    # 20 mm target + 120 mm extension, with 20 mm obstacles.
+    sine, cosine = math.sin(math.pi/3), math.cos(math.pi/3)
+    sector = (.12, sine, cosine)
+    start = torch.tensor([[0., -.08]], device=device)
+    goal = start+start.new_tensor([[.09, .0]])
+    hand = start+start.new_tensor([[0., -.17]])
+    box = hand[:, None]
+    reservation = dict(eef=hand, hand_center=hand, hand_half=torch.zeros_like(hand),
+                       robot_low=box, robot_high=box, robot_enabled=torch.zeros(1, 1, dtype=torch.bool, device=device))
+    radii = start.new_full((1, 17), .02)
+    count = torch.ones(1, dtype=torch.long, device=device)
+
+    def allowed(x, y, scale=1., shape=sector):
+        point = start+start.new_tensor([[x, y]])
+        return m.pack_circles(point, start, goal, radii, radii, count, count[:, None],
+                              reservation, .0, scale, shape)[2].item()
+
+    assert allowed(0., .11, shape=None) and not allowed(0., .11)
+    assert allowed(-.12, -.06)  # No mirrored ban on the viewer's left.
+    assert not allowed(.09, 0.)  # The original goal lane remains reserved.
+    assert not allowed(0., .179, 2.) and allowed(0., .181, 2.)
+    assert not allowed(0., .149, .5) and allowed(0., .151, .5)
+    # Probe both finite edges and the circular cap around each edge endpoint.
+    for sign in (-1, 1):
+        for along, normal in ((.12, .019), (.12, .021), (.152, .012), (.157, .012)):
+            x, y = sign*(along*sine+normal*cosine), along*cosine-normal*sine
+            expected = math.hypot(max(0., along-.14), normal)
+            distance = m.right_sector_distance(start.new_tensor([[x, y]]), radii[:, 0], sector)
+            assert distance.item() == pytest.approx(expected, abs=1.e-6)
+            assert allowed(x, y) == (expected >= .02)
+
+    # Use exactly representable lengths to check equality at a tangent.
+    start.zero_()
+    radii[0, 0], radii[0, 1] = .03125, .015625
+    arc = (.09375, sine, cosine)
+    assert not allowed(0., .140624, shape=arc)
+    assert allowed(0., .140625, shape=arc)
+    assert allowed(0., .140626, shape=arc)
+
+
+def test_pull_shared_optional_left_slot(load_mdp, monkeypatch):
+    m = module('prof_final_goal_spawn_layout')
+    n = 7
+    bounds = torch.zeros(n, 17, 2, 3)
+    bounds[..., 0, :] = torch.tensor([-.02, -.025, 0.])
+    bounds[..., 1, :] = torch.tensor([.03, .025, .08])
+    layout = m.GoalSpawnV7Layout(bounds, torch.ones(n, 17), spawn_extra_inset=0.)
+    layout.forbidden_scale = 1.5
+    layout.right_sector = (.12, math.sin(math.pi/3), math.cos(math.pi/3))
+    ids = torch.arange(n)
+    root = torch.zeros(n, 17, 3)
+    yaw = torch.zeros(n, 17)
+    yaw[:, 1:] = math.pi/2  # Off-center bounds require a rotated root correction.
+    active = torch.zeros(n, 17, dtype=torch.bool)
+    active[:, 0] = True
+    root[1, 0, 1] = -.43  # No space on the left.
+    active[2, 7] = True
+    root[2, 7, 1] = -.13  # Reuse a compliant existing center.
+    active[5, 1:11] = True
+    root[5, 1:11, :2] = torch.cartesian_prod(torch.linspace(-.15, .15, 5), torch.tensor([.2, .35]))
+    h = torch.tensor([[0., .3]]).repeat(n, 1)
+    h[3, 1] = -.3  # Only the projected path is obstructed.
+    h[4, 1] = -.13  # Initial hand clearance cannot be waived.
+    arm = torch.zeros(n, 1, dtype=torch.bool)
+    arm[6] = True
+    hand = dict(eef=h, hand_center=h, hand_half=torch.full_like(h, .05),
+                robot_low=torch.full((n, 1, 2), -.2), robot_high=torch.zeros(n, 1, 2),
+                robot_enabled=arm)
+    original, mask = root.clone(), active.clone()
+    args = (layout, ids, root, yaw, active, torch.tensor([[.1, 0.]]).expand(n, -1), hand,
+            torch.Generator().manual_seed(33), .02, .2)
+    slot, exception = m.place_left_obstacle(*args)
+    assert slot.gt(0).tolist() == [True, False, True, True, False, True, False]
+    assert slot[2] == 7 and exception.nonzero().flatten().tolist() == [3]
+    assert active[:, 1:].sum(1).tolist() == [1, 0, 1, 1, 0, 10, 0]
+    torch.testing.assert_close(root[[1, 2, 4, 6]], original[[1, 2, 4, 6]])
+    assert torch.equal(root[:, 0], original[:, 0])
+    picked = ids[slot > 0]
+    gap = -root[picked, slot[picked], 1]-.005-layout.radius[picked, 0]-layout.radius[picked, slot[picked]]
+    assert torch.all((gap >= .029999) & (gap <= .080001))
+
+    observer = module('prof_final_spawn_observer')
+    observe = observer.observe_goal_spawn_volume_batch
+
+    def hidden(*args):
+        target, obs, valid, sources, status = observe(*args)
+        return target, obs, valid.zero_(), sources, status
+
+    monkeypatch.setattr(observer, 'observe_goal_spawn_volume_batch', hidden)
+    root.copy_(original)
+    active.copy_(mask)
+    slot, exception = m.place_left_obstacle(*args)
+    assert (slot == -1).all() and not exception.any()
+    assert torch.equal(root, original) and torch.equal(active, mask)
+
+
 def test_after_final_v1_pull_sector_and_parent_sampling(load_mdp):
     m = module('prof_final_goal_spawn_layout')
     bounds = torch.zeros(512, 17, 2, 3)

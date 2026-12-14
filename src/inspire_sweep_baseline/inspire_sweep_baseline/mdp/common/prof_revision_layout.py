@@ -83,11 +83,12 @@ class ProfRevisionWideLayout(CircleResetLayout):
     @staticmethod
     def triangle_distance(points, a, b, c):
         """Distance to the closed triangle, including a segment/point hull."""
-        minimum = points.new_full((len(a), len(points)), float('inf'))
+        # Accept a common grid [M,2] or individual candidate sets [N,M,2].
+        minimum = points.new_full((len(a), points.shape[-2]), float('inf'))
         positive = torch.ones_like(minimum, dtype=torch.bool)
         negative = positive.clone()
         for start, end in ((a, b), (b, c), (c, a)):
-            delta, offset = end-start, points[None]-start[:, None]
+            delta, offset = end-start, points-start[:, None]
             t = ((offset*delta[:, None]).sum(-1)/delta.square().sum(-1).clamp_min(1e-20)[:, None]).clamp(0, 1)
             minimum = torch.minimum(minimum, (offset-t[..., None]*delta[:, None]).norm(dim=-1))
             cross = delta[:, 0, None]*offset[..., 1]-delta[:, 1, None]*offset[..., 0]

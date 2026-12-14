@@ -11,6 +11,7 @@ from ..mdp.action_functions.sweep_simple import NormalizedFingerJointPositionAct
 from ..mdp.action_functions.wrench_refactor import SweepOnlyClippedOSCAction
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg, ProfRevisionOSCActionCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
+from ..mdp.curricula.final import pull_obstacle_penalty_curriculum
 from ..mdp.common.prof_revision_state import validate_precision_parameters
 from ..mdp.events.prof_final_goal_spawn import ProfFinalGoalSpawnV7EventsCfg
 from ..mdp.observation_functions.stabilize_sweep import legacy_clipped_previous_action
@@ -22,7 +23,7 @@ from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg,
 )
 from ..mdp.rewards.prof_final_goal_spawn import (
-    AfterFinalV1PullV3RewardsCfg, AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg,
+    AfterFinalV1PullV4RewardsCfg, AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg,
 )
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
 
@@ -274,15 +275,15 @@ class AfterFinalV1PullV2EnvCfg(AfterFinalV1TestV2EnvCfg):
 
 @configclass
 class AfterFinalV1PullV3EnvCfg(AfterFinalV1PullV1EnvCfg):
-    """Sample 0–10 obstacles and reduce reserved-area clearance in 2,500-iteration steps."""
+    """Pull-v1 rewards with the shared right-sector and optional left-obstacle layout."""
 
     obstacle_cap_schedule: tuple = ((0, 10),)
-    # Keep 1.5r through the 5,000 milestone. Each entry applies until the next reset stage.
-    forbidden_radius_schedule: tuple = (
-        (0, 1.5), (7_500, 1.1), (10_000, .7), (12_500, .6), (15_000, .5),
+    right_sector_angle_deg: float = 120.
+    right_sector_extra_m: float = .12
+    # Seven equal reductions, including the first at 5,000 and the last at 20,000.
+    forbidden_radius_schedule: tuple = ((0, 2.),) + tuple(
+        (5_000+2_500*i, 2.-1.5*(i+1)/7) for i in range(7)
     )
-    obstacle_displacement_linear_after_m: float = .015
-    rewards: AfterFinalV1PullV3RewardsCfg = AfterFinalV1PullV3RewardsCfg()
 
     def __post_init__(self):
         super().__post_init__()
@@ -291,13 +292,34 @@ class AfterFinalV1PullV3EnvCfg(AfterFinalV1PullV1EnvCfg):
                 or any(b[0] <= a[0] for a, b in zip(stages, stages[1:]))
                 or any(not math.isfinite(scale) or scale <= 0 for _, scale in stages)):
             raise ValueError('forbidden_radius_schedule requires increasing starts from 0 and positive scales')
+        if not 0 < self.right_sector_angle_deg <= 180:
+            raise ValueError('right_sector_angle_deg must be in (0, 180]')
+        if not math.isfinite(self.right_sector_extra_m) or self.right_sector_extra_m <= 0:
+            raise ValueError('right_sector_extra_m must be finite and positive')
+        from ..mdp.common.prof_final_revision_spawn import sample_pull_v5_scene
+        self.events.object_spawn.params['scene_sampler'] = sample_pull_v5_scene
+
+
+@configclass
+class AfterFinalV1PullV4EnvCfg(AfterFinalV1PullV3EnvCfg):
+    """Test the revised reward weights and linear displacement tail on the same layout."""
+
+    obstacle_displacement_linear_after_m: float = .015
+    rewards: AfterFinalV1PullV4RewardsCfg = AfterFinalV1PullV4RewardsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
         if not math.isfinite(self.obstacle_displacement_linear_after_m) or self.obstacle_displacement_linear_after_m <= 0:
             raise ValueError('obstacle_displacement_linear_after_m must be finite and positive')
 
 
 @configclass
-class AfterFinalV1PullV4EnvCfg(AfterFinalV1PullV3EnvCfg):
-    reach_near_radius: float = .15
+class AfterFinalV1PullV5EnvCfg(AfterFinalV1PullV3EnvCfg):
+    """Ramp only Pull-v1's obstacle contact and displacement weights."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.curriculum = pull_obstacle_penalty_curriculum(self.rewards)
 
 
 @configclass

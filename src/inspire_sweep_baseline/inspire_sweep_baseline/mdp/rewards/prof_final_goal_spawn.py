@@ -55,7 +55,7 @@ class AfterFinalV1RewardsCfg(ProfFinalGoalSpawnV7RewardsCfg):
 
 
 @configclass
-class AfterFinalV1PullV3RewardsCfg(AfterFinalV1RewardsCfg):
+class AfterFinalV1PullV4RewardsCfg(AfterFinalV1RewardsCfg):
     """Keep the parent terms, parameters and progress-to-retreat ratio."""
 
     def __post_init__(self):

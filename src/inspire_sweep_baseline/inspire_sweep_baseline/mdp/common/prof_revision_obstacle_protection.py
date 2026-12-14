@@ -56,7 +56,7 @@ def displacement_potential_increment(maximum, previous, free=.01, scale=.01, max
         squared = displacement_potential(bounded, free, scale).sum(-1).clamp_max(max_cost)
         if linear_after_m is None:
             return squared
-        # Pull-v3: continue along the tangent of the aggregate squared distance.
+        # Pull-v4: continue along the tangent of the aggregate squared distance.
         # Transform both endpoints before differencing so substeps telescope.
         k = linear_after_m / scale
         return torch.where(squared <= k*k, squared, 2*k*squared.sqrt() - k*k)

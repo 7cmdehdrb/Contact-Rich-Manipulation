@@ -237,7 +237,7 @@ def test_v2_episode_cost_cap_preserves_small_damage_and_step_independence(load_m
     torch.testing.assert_close(cost, torch.full((2,), 100.))
 
 
-def test_pull_v3_displacement_uses_aggregate_tangent_and_peak_increments(load_mdp):
+def test_pull_v4_displacement_uses_aggregate_tangent_and_peak_increments(load_mdp):
     m = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_revision_obstacle_protection')
     kwargs = dict(free=0., scale=.01, max_cost=100., linear_after_m=.015)
     cm = torch.tensor([0., 1., 1.499, 1.5, 1.501, 5., 2., 10., 12.], dtype=torch.float64)

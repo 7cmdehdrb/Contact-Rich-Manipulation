@@ -492,3 +492,34 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     if hasattr(layout, 'forbidden_scale'):
         env._initial_pose_metrics['Curriculum/forbidden_radius_scale'] = layout.forbidden_scale
     return local, yaw, active, goal-target, requested, desired, angles, pe, re
+
+
+@torch.no_grad()
+def sample_pull_v5_scene(env, ids, *args, **kwargs):
+    """Do one bounded placement pass after V3 has accepted the complete scene."""
+    from .prof_final_goal_spawn_layout import place_left_obstacle
+    half_angle = math.radians(env.cfg.right_sector_angle_deg/2)
+    env._fast_layout.right_sector = (env.cfg.right_sector_extra_m, math.sin(half_angle), math.cos(half_angle))
+    scene = sample_revision_spawn_scene(env, ids, *args, **kwargs)
+    local, yaw, active, delta, requested = scene[:5]
+    if not hasattr(env, '_pull_left_slot'):
+        env._pull_left_slot = ids.new_full((env.num_envs,), -1)
+        env._pull_left_exception = active.new_zeros(env.num_envs)
+    # Bound scratch memory for full resets. Regular resets fit in a single batch.
+    for first in range(0, len(ids), 256):
+        rows = slice(first, first+256)
+        idx = ids[rows]
+        slot, exception = place_left_obstacle(
+            env._fast_layout, idx, local[rows], yaw[rows], active[rows], delta[rows],
+            {k: v[idx] for k, v in env._hand_spawn_reservation.items()},
+            env._revision_layout_rng, env.cfg.obb_minimum_width, env.cfg.obb_minimum_ratio)
+        env._pull_left_slot[idx] = slot
+        env._pull_left_exception[idx] = exception
+    placed = env._pull_left_slot[ids] > 0
+    requested.copy_(torch.maximum(requested, placed.long()))
+    env._goal_spawn_requested[ids] = requested
+    env._initial_pose_metrics.update({
+        'Reset/left_placed_fraction': placed.float().mean(),
+        'Reset/left_path_exception_fraction': env._pull_left_exception[ids].float().mean(),
+    })
+    return scene
