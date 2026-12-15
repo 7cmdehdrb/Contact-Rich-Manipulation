@@ -310,5 +310,20 @@ class FinalFastV1PullV5V0PPORunnerCfg(AfterFinalV1PullV5V0PPORunnerCfg):
 
 
 @configclass
+class FinalFastV1PullV6PPORunnerCfg(FinalFastV1PullV3V0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_final_fast_v1-pull-v6'
+
+
+@configclass
+class FinalFastV1PullV7PPORunnerCfg(FinalFastV1PullV6PPORunnerCfg):
+    experiment_name = 'inspire_sweep_final_fast_v1-pull-v7'
+
+
+@configclass
+class FinalFastV1PullV8PPORunnerCfg(FinalFastV1PullV4V0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_final_fast_v1-pull-v8'
+
+
+@configclass
 class AfterFinalV2PPORunnerCfg(AfterFinalV1PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_v2'

@@ -1,5 +1,7 @@
 # Inspire Sweep Baseline
 
+**Inspire-Sweep-Final-Fast-v1-Pull-v6·v7·v8**은 물체 중심 기준으로 접근하고 목표 반대편 측면까지 손끝 거리를 줄이면 보상한다. v7·v8은 걸기 보상을 추가한다. [실험별 상속과 학습 명령](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#fast-pull-v6--v7--v8)
+
 **Inspire-Sweep-Final-Fast-v1-Pull-v3-v0·v4-v0·v5-v0**는 각각 After-Final-v1-Pull-v3-v0·v4-v0·v5-v0를 상속한다. 4시 45분 Reaching과 부모별 학습 조건을 유지하고 관측·센서·보상 계산을 최적화한다. [환경과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#final-fast-v1-pull)
 
 **After-Final-v1-Pull-v3-v0·v4-v0·v5-v0**는 각각 v3·v4·v5의 Reaching 기준점만 선반 4시 45분 방향 수평 8 cm, 위로 10 cm 이동한다. 3차원 접근 반경은 10 cm다. [환경과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#pull-v3-v0--pull-v4-v0--pull-v5-v0)

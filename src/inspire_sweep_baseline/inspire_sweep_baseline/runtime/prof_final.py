@@ -395,3 +395,26 @@ class ProfFinalGoalSpawnV6Env(ProfFinalGoalSpawnV5Env):
             count, device, cfg.sweep_force_fade_inner_m, cfg.sweep_force_fade_outer_m,
             cfg.sweep_precision_radius_m, cfg.sweep_precision_max_multiplier,
             alignment_power=cfg.sweep_alignment_power)
+
+
+class FinalFastPullEnv(ProfFinalGoalSpawnV6Env):
+    """Fast Pull v6-v8 share one rear-surface query per control step."""
+
+    def _create_state(self, count, device, cfg):
+        self._pull_gap = torch.zeros(count, device=device)
+        self._pull_best_gap = torch.zeros_like(self._pull_gap)
+        self._pull_hook_paid = torch.zeros(count, dtype=torch.bool, device=device)
+        return super()._create_state(count, device, cfg)
+
+    def _update_geometry(self, ids=None):
+        from ..mdp.common.prof_revision_geometry import pull_finger_gap
+        super()._update_geometry(ids)
+        rows = slice(None) if ids is None else ids
+        gap = pull_finger_gap(
+            self._finger_pos_w[rows], self._obb_live_pos_w[rows], self._obb_live_quat_w[rows],
+            self._obb_target_size[rows], self.command_manager.get_command('target_goal_pos')[rows])
+        self._pull_gap[rows] = gap
+        if ids is not None:
+            # The parent's reset has now refreshed both the goal and fingertip poses.
+            self._pull_best_gap[ids] = gap.clamp(.005, .150)
+            self._pull_hook_paid[ids] = False

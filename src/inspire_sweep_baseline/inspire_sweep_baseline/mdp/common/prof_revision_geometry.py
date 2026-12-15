@@ -57,6 +57,48 @@ def distance_angle_formation(gaps, normals_e, toward_center_e, distance_scale):
     return contribution.sum(-1), proximity, alignment, contribution
 
 
+def pull_finger_gap(fingers, center, rotation, size, goal):
+    """Distance to the live OBB side band within 60 degrees of the rear ray.
+
+    Project the horizontal goal direction into the box's local XY plane.
+    Clip each edge against the two half-planes of the sector, then take
+    the closest point across all five fingertips and all surviving edges.
+    """
+    points = quat_apply_inverse(rotation[:, None].expand(-1, fingers.shape[1], -1),
+                                fingers - center[:, None])
+    rear = torch.zeros_like(center)
+    rear[:, :2] = center[:, :2] - goal[:, :2]
+    direction = quat_apply_inverse(rotation, rear)[:, :2]
+    norm = direction.norm(dim=-1, keepdim=True)
+    ux, uy = (direction / norm.clamp_min(1e-8)).unbind(-1)
+    # Both inward normals must have nonnegative dot product with a surface point.
+    slope = 3 ** .5  # tan(60 degrees)
+    nx = torch.stack((slope * ux - uy, slope * ux + uy), -1)
+    ny = torch.stack((slope * uy + ux, slope * uy - ux), -1)
+    hx, hy, hz = (.5 * size).unbind(-1)
+    x, y, z = points.unbind(-1)
+
+    # Edges at +X, -X, +Y, -Y. Solve a + b*t >= 0 along the free coordinate.
+    fixed = torch.stack((hx, -hx, hy, -hy), -1)
+    limit = torch.stack((hy, hy, hx, hx), -1)
+    a = fixed[..., None] * torch.stack((nx, nx, ny, ny), 1)
+    b = torch.stack((ny, ny, nx, nx), 1)
+    parallel = b.abs() <= 1e-7
+    cut = -a / b.masked_fill(parallel, 1.)
+    low = torch.maximum(-limit, cut.masked_fill(b <= 1e-7, -torch.inf).amax(-1))
+    high = torch.minimum(limit, cut.masked_fill(b >= -1e-7, torch.inf).amin(-1))
+    valid = (low <= high) & ~(parallel & (a < 0.)).any(-1) & (norm > 1e-8)
+    across = torch.stack((x, x, y, y), -1) - fixed[:, None]
+    along = torch.stack((y, y, x, x), -1)
+    outside = along - along.clamp(min=low[:, None], max=high[:, None])
+    # +/- 60% of the half-height is the central 20-80% band.
+    vertical = (z.abs() - .6 * hz[:, None]).clamp_min(0.)
+    square = across.square() + outside.square() + vertical.square()[..., None]
+    # A coincident goal has no rear ray. Use the outer reward limit there.
+    distance = square.masked_fill(~valid[:, None], torch.inf).amin(dim=(1, 2)).sqrt()
+    return torch.where(valid.any(-1), distance, .15)
+
+
 def update_geometry(env, ids=None, target_index=0):
     # One common path for all fingers; reset only selected rows.
     rows = slice(None) if ids is None else ids

@@ -11,6 +11,70 @@ def module(name):
     return importlib.import_module('_baseline_cpu_pkg.mdp.common.'+name)
 
 
+@pytest.mark.parametrize('yaw', [0., math.pi / 2, math.pi, -math.pi / 2, .37])
+def test_pull_rear_sector_and_height(load_mdp, tensor_math, yaw):
+    gap = module('prof_revision_geometry').pull_finger_gap
+    edge = .04 * math.sqrt(3.)
+    # The +/-60 degree rays intersect the rear X face before the Y faces.
+    tips = torch.tensor([[-.04, 0., 0.], [-.04, edge, .06], [-.04, -edge, -.06],
+                         [-.04, edge + .01, .06], [-.04, 0., -.07], [.04, 0., 0.],
+                         [-.05, 0., .07], [0., 0., 0.]])
+    n = len(tips)
+    center = torch.tensor([.2, -.1, .4]).expand(n, 3)
+    rot = torch.tensor([math.cos(yaw / 2), 0., 0., math.sin(yaw / 2)]).expand(n, 4)
+    goal = center + tensor_math.quat_apply(rot, torch.tensor([.1, 0., 0.]).expand(n, 3))
+    pos = center[:, None].repeat(1, 5, 1) + 1.
+    pos[:, 4] = center + tensor_math.quat_apply(rot, tips)
+    size = torch.tensor([.08, .20, .20]).expand(n, 3)
+    torch.testing.assert_close(gap(pos, center, rot, size, goal),
+        torch.tensor([0., 0., 0., .01, .01, .08, math.sqrt(2.) * .01, .04]), atol=1e-6, rtol=0.)
+    torch.testing.assert_close(gap(pos, center, rot, size, center), torch.full((n,), .15))
+
+
+def test_pull_sector_rotates_with_goal_and_covers_adjacent_faces(load_mdp):
+    gap = module('prof_revision_geometry').pull_finger_gap
+    goal = torch.tensor([[1., 0.], [-1., 0.], [0., 1.], [0., -1.], [1., 1.], [1., 1.]])
+    tips = torch.tensor([[-.03, .04, 0.], [.03, -.04, 0.], [-.04, -.03, 0.],
+                         [.04, .03, 0.], [-.04, 0., 0.], [0., -.04, 0.]])
+    result = gap(tips[:, None].expand(-1, 5, -1), torch.zeros(6, 3),
+                 torch.tensor([1., 0., 0., 0.]).expand(6, 4), torch.full((6, 3), .08), goal)
+    torch.testing.assert_close(result, torch.zeros(6), atol=1e-6, rtol=0.)
+
+
+def test_pull_finger_record_and_dt(load_mdp):
+    rewards = importlib.import_module('_baseline_cpu_pkg.mdp.reward_functions.prof_revision')
+    env = SimpleNamespace(_pull_best_gap=torch.tensor([.150, .060]), step_dt=.02)
+    total = torch.zeros(2)
+    for value, expected in [(.151, 0.), (.150, 0.), (.149, .001), (.01, .139),
+                            (.02, 0.), (.01, 0.), (.006, .004), (.005, .001), (.004, 0.)]:
+        env._pull_gap = torch.tensor([value, .06])
+        delta = rewards.finger_reaching(env) * env.step_dt
+        torch.testing.assert_close(delta, torch.tensor([expected, 0.]), atol=1e-7, rtol=0.)
+        total += 15 * delta
+    torch.testing.assert_close(total, torch.tensor([2.175, 0.]))
+
+
+def test_pull_hook_requires_all_conditions_and_pays_once(load_mdp):
+    rewards = importlib.import_module('_baseline_cpu_pkg.mdp.reward_functions.prof_revision')
+    yes = torch.ones(8, dtype=torch.bool)
+    contacts = SimpleNamespace(contact=yes.clone(), all_valid=yes.clone())
+    state = SimpleNamespace(contact_recognized=yes.clone(), alignment=torch.full((8,), .3))
+    fall = ~yes
+    env = SimpleNamespace(_pull_gap=torch.full((8,), .010), _pull_hook_paid=~yes, step_dt=.02,
+                          _stabilize_contacts=contacts, _stabilize_state=state,
+                          termination_manager=SimpleNamespace(get_term=lambda name: fall))
+    env._pull_gap[1] = .01001
+    contacts.contact[2] = contacts.all_valid[3] = state.contact_recognized[4] = False
+    state.alignment[5] = .29999
+    fall[6] = True
+    env._pull_gap[7] = .00999
+    first = rewards.hook_formation(env) * env.step_dt * .5
+    torch.testing.assert_close(first, torch.tensor([.5, 0., 0., 0., 0., 0., 0., .5]))
+    assert not rewards.hook_formation(env).any()
+    fall[6] = False
+    assert rewards.hook_formation(env).nonzero().flatten().tolist() == [6]
+
+
 @pytest.mark.parametrize('angle,rear', [(-180, True), (-165, True), (-164.99, False),
     (-15, False), (-.000001, False), (0, False), (.000001, False), (15, False),
     (164.99, False), (165, True), (180, True)])

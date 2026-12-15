@@ -1,5 +1,5 @@
 from ..reward_functions.stabilize_sweep import action_limit_excess
-from ..reward_functions.prof_revision import formation_sweep_progress
+from ..reward_functions.prof_revision import formation_sweep_progress, finger_reaching, hook_formation
 from ..reward_functions.prof_revision import reaching, contact_formation, precision_sweep_progress, precision_sweep_retreat
 from ..reward_functions.prof_revision import combined_action_rate_l2, combined_joint_velocity_l2, pull_shelf_failure
 from ..reward_functions.prof_revision import obstacle_all_contact_load, obstacle_obb_displacement_increment
@@ -75,3 +75,20 @@ class AfterFinalV1PullV4RewardsCfg(AfterFinalV1PullV3RewardsCfg):
         self.joint_velocity.weight = -.015
         self.arm_action_limit.weight = -1.5
         self.hand_action_limit.weight = -1.5
+
+
+@configclass
+class FinalFastV1PullV6RewardsCfg(AfterFinalV1PullV3RewardsCfg):
+    reaching = RewTerm(func=reaching, weight=4.9)
+    finger_reaching = RewTerm(func=finger_reaching, weight=15.)
+
+
+@configclass
+class FinalFastV1PullV7RewardsCfg(FinalFastV1PullV6RewardsCfg):
+    hook_formation = RewTerm(func=hook_formation, weight=.5)
+
+
+@configclass
+class FinalFastV1PullV8RewardsCfg(AfterFinalV1PullV4RewardsCfg):
+    finger_reaching = RewTerm(func=finger_reaching, weight=15.)
+    hook_formation = RewTerm(func=hook_formation, weight=.5)

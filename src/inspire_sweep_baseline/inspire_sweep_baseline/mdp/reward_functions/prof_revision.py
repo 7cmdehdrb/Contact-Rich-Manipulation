@@ -1,8 +1,29 @@
 """Signed progress is a distance increment; formation is a bounded rate."""
+import torch
 
 
 def reaching(env):
     return env._stabilize_state.reach_delta / env.step_dt
+
+
+def finger_reaching(env):
+    """Pay only the improvement of the episode's closest rear approach."""
+    gap = env._pull_gap.clamp(.005, .150)
+    improvement = (env._pull_best_gap - gap).clamp_min(0.)
+    torch.minimum(env._pull_best_gap, gap, out=env._pull_best_gap)
+    return improvement / env.step_dt
+
+
+def hook_formation(env):
+    """One payout on a recognized, aligned, non-falling target contact."""
+    contacts = env._stabilize_contacts
+    state = env._stabilize_state
+    eligible = ((env._pull_gap <= .010) & contacts.contact & contacts.all_valid
+                & state.contact_recognized & (state.alignment >= .3)
+                & ~env.termination_manager.get_term('object_fall_or_tilt'))
+    first = eligible & ~env._pull_hook_paid
+    env._pull_hook_paid.logical_or_(first)
+    return first.float() / env.step_dt
 
 
 def contact_formation(env):

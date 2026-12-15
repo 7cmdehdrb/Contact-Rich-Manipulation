@@ -24,6 +24,7 @@ from ..mdp.observations.prof_final import (
 )
 from ..mdp.rewards.prof_final_goal_spawn import (
     AfterFinalV1PullV3RewardsCfg, AfterFinalV1PullV4RewardsCfg, AfterFinalV1RewardsCfg, ProfFinalGoalSpawnV7RewardsCfg,
+    FinalFastV1PullV6RewardsCfg, FinalFastV1PullV7RewardsCfg, FinalFastV1PullV8RewardsCfg,
 )
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
 
@@ -357,6 +358,23 @@ class FinalFastV1PullV4V0EnvCfg(AfterFinalV1PullV4V0EnvCfg):
 @configclass
 class FinalFastV1PullV5V0EnvCfg(AfterFinalV1PullV5V0EnvCfg):
     fast_drl_cost: bool = True
+
+
+@configclass
+class FinalFastV1PullV6EnvCfg(FinalFastV1PullV3V0EnvCfg):
+    reach_offset_shelf_m: tuple | None = None
+    rewards: FinalFastV1PullV6RewardsCfg = FinalFastV1PullV6RewardsCfg()
+
+
+@configclass
+class FinalFastV1PullV7EnvCfg(FinalFastV1PullV6EnvCfg):
+    rewards: FinalFastV1PullV7RewardsCfg = FinalFastV1PullV7RewardsCfg()
+
+
+@configclass
+class FinalFastV1PullV8EnvCfg(FinalFastV1PullV4V0EnvCfg):
+    reach_offset_shelf_m: tuple | None = None
+    rewards: FinalFastV1PullV8RewardsCfg = FinalFastV1PullV8RewardsCfg()
 
 
 @configclass
