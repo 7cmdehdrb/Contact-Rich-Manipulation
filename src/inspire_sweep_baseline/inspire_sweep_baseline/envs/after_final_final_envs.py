@@ -108,8 +108,7 @@ class AfterFinalFinalV0EnvCfg(ManagerBasedRLEnvCfg):
     def __post_init__(self):
         # Reuse the existing physical/OSC and sensor setup with our own manager components.
         ProfFinalGoalSpawnV7EnvCfg.__post_init__(self)
-        # Match Fast Pull v6 termination in every direction, keeping the v1 reward.
-        self.terminations.shelf_failure.params['wrist_clearance'] = .040
+        self.terminations.shelf_failure.params['wrist_clearance'] = .030
         if not 0 < self.pull_reach_half_angle_deg < 90:
             raise ValueError('Invalid Pull half angle')
         if not 0 < self.right_sector_angle_deg <= 180:
@@ -140,3 +139,18 @@ class AfterFinalFinalV0AllEnvCfg(AfterFinalFinalV0EnvCfg):
         super().__post_init__()
         self.curriculum.update(lateral_spawn_curriculum())
         self.events.object_spawn.params['scene_sampler'] = sample_all_spawn_scene
+
+
+@configclass
+class AfterFinalFinalV0StablizedEnvCfg(AfterFinalFinalV0EnvCfg):
+    """Apply the tight_tgs final_ex0 contact settings at the original 100/50 Hz."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        # The velocity iteration cap is scene-wide, including the articulation.
+        self.sim.physx.enable_external_forces_every_iteration = True
+        self.sim.physx.max_velocity_iteration_count = 0
+        # Configure all target and obstacle prototypes before the scene is built.
+        for asset in self.scene.object_collection.rigid_objects.values():
+            asset.spawn.rigid_props.max_depenetration_velocity = 1.0
+            asset.spawn.collision_props.contact_offset = .005
