@@ -182,7 +182,8 @@ def inside_red_polygon(points, start, goal):
     return torch.where(area > 1e-10, inside, degenerate) & (points.abs() < points.new_tensor([.195, .495])).all(-1)
 
 
-def hand_start_candidates(base_x, outside, generator, params, count=8, *, target=None, goal=None):
+def hand_start_candidates(base_x, outside, generator, params, count=8, *, target=None, goal=None,
+                          same_limit=None):
     """Fixed shelf/front windows, with two off-center exterior lateral bands."""
     draw = torch.rand((len(base_x), count, 3), device=base_x.device, generator=generator)
     inner_x, outer_x = params['initial_x_bounds'], params['outside_x_bounds']
@@ -219,6 +220,19 @@ def hand_start_candidates(base_x, outside, generator, params, count=8, *, target
         free_y = y[0]+.001+draw[..., 1]*(y[1]-y[0]-.002)
         x = torch.where(rear[:, None], rear_x, x)
         inside_y = torch.where(rear[:, None], free_y, inside_y)
+    if same_limit is not None:
+        # Intersect the requested side with the real window. Keep the goal and
+        # the transit checks unchanged. Empty ranges fail the later FK filter.
+        positive = goal[:, 1] > target[:, 1]
+        side = torch.where(positive, 1., -1.)
+        room = torch.where(positive, y[1]-.001-target[:, 1], target[:, 1]-y[0]-.001)
+        span = torch.minimum(same_limit, room).clamp_min(0.)
+        near, far = params['lateral_offset']
+        width = (same_limit.clamp_max(far)-near).clamp_min(0.)
+        mask = same_limit[:, None] > 0
+        inside_y = torch.where(mask, target[:, 1, None]+side[:, None]*draw[..., 1]*span[:, None], inside_y)
+        outside_y = torch.where(mask, target[:, 1, None]+side[:, None]*(near+draw[..., 1]*width[:, None]),
+                                outside_y)
     return torch.stack((x, torch.where(outside[:, None], outside_y, inside_y)), -1)
 
 
@@ -272,7 +286,8 @@ def swept_hand_shelf_clear(low, high, eef, target, goal, shelf_low, shelf_high, 
 
 @torch.no_grad()
 def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat,
-                      shelf_pos, shelf_quat, default_quat, params, outside, *, target_yaw=None):
+                      shelf_pos, shelf_quat, default_quat, params, outside, *, target_yaw=None,
+                      same_limit=None, parallel_trials=False):
     """Choose the hand BEFORE clutter, rejecting singular and rear-base poses."""
     from .wrench_refactor_ik import initial_pose_quality
     if not hasattr(env, '_initial_pose_collision'):
@@ -282,7 +297,9 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
     if not hasattr(env, '_initial_hand_randomizer'):
         env._initial_hand_randomizer = InitialHandRandomizer(env, model)
     sampler = env._initial_hand_randomizer
-    n, k = len(ids), 8
+    # Small goal-side cache misses: keep all 64 attempts but run one batched
+    # IK/FK pass. Large resets retain the original bounded working set.
+    n, k = len(ids), 64 if parallel_trials else 8
     base_local = quat_apply_inverse(shelf_quat, base_pos-shelf_pos)
     rotation = quat_mul(quat_conjugate(shelf_quat), base_quat)
     bounds = env._revision_bounds_t[ids, 0]
@@ -309,7 +326,7 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
     tested = 0
     # A geometrically impossible goal should reach command recovery promptly,
     # rather than paying 256 IK/FK candidates for every hand proposal.
-    batch_budget = 8
+    batch_budget = 64 // k
     certified = getattr(env, '_certified_hand_scene_cache', None)
     if (getattr(getattr(env, 'cfg', None), 'reset_recovery_enabled', False)
             and certified is not None and bool(certified['valid'][ids].all())):
@@ -323,7 +340,8 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
         center_rule = params.get('four_direction_hand_start', False)
         xy = hand_start_candidates(base_local[pending, 0], outside[pending], rng, params, k,
             target=target_center[pending] if center_rule else target[pending],
-            goal=goal[pending]+offset[pending, :2] if center_rule else goal[pending])
+            goal=goal[pending]+offset[pending, :2] if center_rule else goal[pending],
+            same_limit=None if same_limit is None else same_limit[pending])
         poses = default_local[pending, None].expand(-1, k, -1).clone()
         poses[..., :2] = xy
         poses[..., 2] += (2*torch.rand((len(pending), k), device=target.device, generator=rng)-1)*params['height_jitter']
@@ -352,7 +370,8 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
         if params.get('four_direction_hand_start', False):
             from .prof_final_spawn_directions import direction_start_valid
             valid &= direction_start_valid(poses.flatten(0, 1), hand_low, hand_high,
-                expand(target_center), expand(half), expand(goal+offset[:, :2]))
+                expand(target_center), expand(half), expand(goal+offset[:, :2]),
+                None if same_limit is None else expand(same_limit))
         elif params.get('opposite_push_side', False):
             valid &= opposite_push_side_clearance(hand_low, hand_high, expand(target_center),
                 expand(half), expand(goal+offset[:, :2])) >= .003

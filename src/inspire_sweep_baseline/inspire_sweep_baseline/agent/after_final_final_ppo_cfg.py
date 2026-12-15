@@ -1,0 +1,18 @@
+"""PPO configuration for After-Final-Final."""
+from isaaclab.utils import configclass
+
+from .prof_final_ppo_cfg import ProfFinalGoalSpawnV7PPORunnerCfg
+
+
+@configclass
+class AfterFinalFinalV0PPORunnerCfg(ProfFinalGoalSpawnV7PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v0'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.algorithm.gamma = .995
+
+
+@configclass
+class AfterFinalFinalV0AllPPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v0_all'

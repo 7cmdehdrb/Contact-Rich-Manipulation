@@ -1,5 +1,11 @@
 # Inspire Sweep Baseline
 
+**Inspire-Sweep-After-Final-Final-v0-All**은 일반 v0의 좌우 밀기에서 목표와 같은 쪽의 손 시작 확률을 0%에서 30%로 늘린다. [실행과 배치 조건](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V0.md#all-파생-환경)
+
+**Inspire-Sweep-After-Final-Final-v0-High-Freq**는 기본 v0의 물리 간격과 decimation만 변경한 400 Hz 물리·100 Hz 정책 환경이다. [실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V0.md#high-freq-파생-환경)
+
+**Inspire-Sweep-After-Final-Final-v0**은 전 방향 목표 중 선반 +X ±15°에만 후면 손끝 접근과 오른쪽 부채꼴을 적용한다. Fast 및 γ 0.995를 사용한다. [실행과 커리큘럼](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V0.md)
+
 **Inspire-Sweep-Final-Fast-v1-Pull-v6·v7·v8**은 물체 중심 기준으로 접근하고 목표 반대편 측면까지 손끝 거리를 줄이면 보상한다. v7·v8은 걸기 보상을 추가한다. [실험별 상속과 학습 명령](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#fast-pull-v6--v7--v8)
 
 **Inspire-Sweep-Final-Fast-v1-Pull-v3-v0·v4-v0·v5-v0**는 각각 After-Final-v1-Pull-v3-v0·v4-v0·v5-v0를 상속한다. 4시 45분 Reaching과 부모별 학습 조건을 유지하고 관측·센서·보상 계산을 최적화한다. [환경과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#final-fast-v1-pull)

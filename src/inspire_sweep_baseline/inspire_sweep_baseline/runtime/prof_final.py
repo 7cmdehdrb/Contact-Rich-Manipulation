@@ -16,6 +16,7 @@ from .stabilize_sweep import _RecentEpisodeOutcomes
 class ProfFinalEnv(ManagerBasedRLEnv):
     """Initial upright noisy OBB policy with unchanged contact-aligned physics."""
 
+    _compact_metrics = False
     _mean_metrics = ('target_goal_distance_xy_m', 'eef_linear_speed_m_s',
                      'target_linear_speed_m_s', 'target_within_goal_radius_fraction')
 
@@ -169,6 +170,8 @@ class ProfFinalEnv(ManagerBasedRLEnv):
                     self._obb_live_pos_w, self.command_manager.get_command('target_goal_pos'),
                     contacts.force_sum/contacts.samples, contacts.contact, contacts.all_valid,
                     self._reach_hand_position(), self.cfg.reach_near_radius)
+                if self._compact_metrics:
+                    return
                 state = self._stabilize_state
                 values = torch.stack((state.reach_distance,
                     state.reach_excess, state.reach_delta, self._finger_gaps.sum(-1),
@@ -187,6 +190,8 @@ class ProfFinalEnv(ManagerBasedRLEnv):
             set_step_cache(self, True)
         try:
             result = super().step(action)
+            if self._compact_metrics:
+                return result
             # Captured before automatic reset, including the terminal transition.
             self.extras['log'].update(self._prof_step_metrics)
             for name in ('reaching', 'contact_formation', 'sweep_progress', 'sweep_retreat'):

@@ -2038,6 +2038,36 @@ gym.register(
 )
 
 gym.register(
+    id='Inspire-Sweep-After-Final-Final-v0',
+    entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV0Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV0EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV0PPORunnerCfg',
+    },
+)
+
+gym.register(
+    id='Inspire-Sweep-After-Final-Final-v0-All',
+    entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV0AllEnv',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV0AllEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV0AllPPORunnerCfg',
+    },
+)
+
+gym.register(
+    id='Inspire-Sweep-After-Final-Final-v0-High-Freq',
+    entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV0Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV0HighFreqEnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV0PPORunnerCfg',
+    },
+)
+
+gym.register(
     id='Inspire-Sweep-After-Final-v1',
     entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
     disable_env_checker=True,

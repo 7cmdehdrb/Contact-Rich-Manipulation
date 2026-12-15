@@ -1,8 +1,17 @@
 """V7 keeps V6 command geometry and fuses the approved circle packing rules."""
+import math
+
 import torch
 import warp as wp
 
 from .prof_final_revision_spawn import GoalSpawnV6Layout
+
+
+def is_pull_direction(delta, half_angle_deg):
+    """Classify the accepted goal displacement in shelf XY, including both boundary rays."""
+    dx, dy = delta[..., 0], delta[..., 1]
+    slope = math.tan(math.radians(half_angle_deg))
+    return (dx > 0.) & (dy.abs() <= dx*slope + 1.e-7*delta[..., :2].norm(dim=-1))
 
 
 @wp.func_native(r'''
@@ -24,6 +33,7 @@ auto triangle=[&](float px,float py,float ax,float ay,float bx,float by,float cx
 const float sx=wp::index(start,row,0),sy=wp::index(start,row,1);
 const float gx=wp::index(goal,row,0),gy=wp::index(goal,row,1);
 const float sector_radius=wp::index(radii,row,0)+sector_extra;
+const bool check_sector=sector_extra>0.f && (sector_mask.shape[0]==0 || wp::index(sector_mask,row));
 const float hcx=wp::index(hand_center,row,0),hcy=wp::index(hand_center,row,1);
 const float hhx=wp::index(hand_half,row,0),hhy=wp::index(hand_half,row,1);
 const bool major_x=hhx>=hhy;
@@ -46,7 +56,7 @@ for(int k=0;k<needed;++k) {
         if(segment(x,y,sx,sy,gx,gy)-wp::index(expanded,row,0)<forbidden_scale*radius)continue;
         // Mirror X about shelf +Y. Outside the angular span, the closest
         // point lies on the finite radial edge (including both endpoints).
-        if(sector_extra>0.f) {
+        if(check_sector) {
             const float u=wp::abs(x-sx),v=y-sy,margin=forbidden_scale*radius;
             if(u*sector_cos<=v*sector_sin) {
                 const float reach=sector_radius+margin;
@@ -94,7 +104,7 @@ def _pack_row(task: int, points: wp.array2d(dtype=float), start: wp.array2d(dtyp
               eef: wp.array2d(dtype=float), hand_center: wp.array2d(dtype=float), hand_half: wp.array2d(dtype=float),
               robot_low: wp.array3d(dtype=float), robot_high: wp.array3d(dtype=float),
               robot_enabled: wp.array2d(dtype=bool), cell_margin: float, forbidden_scale: float,
-              sector_extra: float, sector_sin: float, sector_cos: float,
+              sector_extra: float, sector_sin: float, sector_cos: float, sector_mask: wp.array(dtype=bool),
               centers: wp.array3d(dtype=float), active: wp.array2d(dtype=bool), done: wp.array(dtype=bool)):
     ...
 
@@ -106,18 +116,18 @@ def _pack(points: wp.array2d(dtype=float), start: wp.array2d(dtype=float), goal:
           eef: wp.array2d(dtype=float), hand_center: wp.array2d(dtype=float), hand_half: wp.array2d(dtype=float),
           robot_low: wp.array3d(dtype=float), robot_high: wp.array3d(dtype=float),
           robot_enabled: wp.array2d(dtype=bool), cell_margin: float, forbidden_scale: float,
-          sector_extra: float, sector_sin: float, sector_cos: float,
+          sector_extra: float, sector_sin: float, sector_cos: float, sector_mask: wp.array(dtype=bool),
           centers: wp.array3d(dtype=float), active: wp.array2d(dtype=bool), done: wp.array(dtype=bool)):
     _pack_row(wp.tid(), points, start, goal, radii, expanded, requested, selected,
               eef, hand_center, hand_half, robot_low, robot_high, robot_enabled,
-              cell_margin, forbidden_scale, sector_extra, sector_sin, sector_cos, centers, active, done)
+              cell_margin, forbidden_scale, sector_extra, sector_sin, sector_cos, sector_mask, centers, active, done)
 
 
 _pack.module.options['fuse_fp'] = False
 
 
 def pack_circles(points, start, goal, radii, expanded, requested, selected, reservation, cell_margin,
-                 forbidden_scale=0.5, right_sector=None):
+                 forbidden_scale=0.5, right_sector=None, sector_mask=None):
     """One GPU launch; no N×4096 distance matrices or per-scene Python loops."""
     n, device = len(start), start.device
     centers = start.new_empty(n, 17, 2)
@@ -129,7 +139,11 @@ def pack_circles(points, start, goal, radii, expanded, requested, selected, rese
     wp.init()
     args = [wp.from_torch(value.contiguous()) for value in tensors]
     sector = right_sector or (0., 0., 1.)
-    args += [cell_margin, forbidden_scale, *sector, wp.from_torch(centers), wp.from_torch(active), wp.from_torch(done)]
+    if sector_mask is not None and (sector_mask.shape != (n,) or sector_mask.dtype != torch.bool
+                                    or sector_mask.device != device):
+        raise ValueError('sector_mask must have one boolean per row on the packing device')
+    mask = None if sector_mask is None else wp.from_torch(sector_mask.contiguous())
+    args += [cell_margin, forbidden_scale, *sector, mask, wp.from_torch(centers), wp.from_torch(active), wp.from_torch(done)]
     stream = wp.stream_from_torch(torch.cuda.current_stream(device)) if start.is_cuda else None
     wp.launch(_pack, dim=n, inputs=args, device=str(device), stream=stream)
     return centers, active, done
@@ -137,6 +151,7 @@ def pack_circles(points, start, goal, radii, expanded, requested, selected, rese
 
 class GoalSpawnV7Layout(GoalSpawnV6Layout):
     right_sector = None
+    right_sector_pull_half_angle_deg = None
 
     def pack(self, ids, generator, target, goal, requested, selected, obstacle_yaw,
              minimum_width=.02, minimum_ratio=.20):
@@ -152,7 +167,10 @@ class GoalSpawnV7Layout(GoalSpawnV6Layout):
         # Preserve the original nine-argument call for v1 scene recorders.
         options = (self.forbidden_scale,) if hasattr(self, 'forbidden_scale') else ()
         if self.right_sector is not None:
-            options += (self.right_sector,)
+            options = (getattr(self, 'forbidden_scale', .5), self.right_sector)
+            if self.right_sector_pull_half_angle_deg is not None:
+                # Use root displacements before adding the common OBB offset, as in the reward.
+                options += (is_pull_direction(goal-target, self.right_sector_pull_half_angle_deg),)
         centers, active, complete = pack_circles(points, target+offset, goal+offset,
             self.radius[ids], self.expanded[ids], requested, selected,
             self.hand_reservation, self.cell_margin, *options)

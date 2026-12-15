@@ -1,0 +1,142 @@
+"""Mixed-direction After-Final-Final tasks with a standalone manager configuration."""
+import math
+
+from isaaclab.envs import ManagerBasedRLEnvCfg, ViewerCfg
+from isaaclab.utils import configclass
+
+from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
+from ..mdp.actions.prof_revision import ProfRevisionActionsCfg
+from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
+from ..mdp.common.prof_final_revision_spawn import sample_all_spawn_scene
+from ..mdp.curricula.after_final_final import after_final_final_curriculum, lateral_spawn_curriculum
+from ..mdp.events.prof_final_goal_spawn import ProfFinalGoalSpawnV7EventsCfg
+from ..mdp.observations.prof_final import ProfFinalObservationsCfg
+from ..mdp.rewards.after_final_final import AfterFinalFinalV0RewardsCfg
+from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
+from .prof_final_goal_spawn_envs import ProfFinalGoalSpawnV7EnvCfg
+
+
+@configclass
+class AfterFinalFinalV0EnvCfg(ManagerBasedRLEnvCfg):
+    """Keep the full goal distribution. Classify the accepted command once per reset."""
+
+    scene: ProfRevisionShortSceneCfg = ProfRevisionShortSceneCfg(num_envs=2048, env_spacing=2.5)
+    observations: ProfFinalObservationsCfg = ProfFinalObservationsCfg()
+    actions: ProfRevisionActionsCfg = ProfRevisionActionsCfg()
+    commands: ProfRevisionCommandsCfg = ProfRevisionCommandsCfg()
+    rewards: AfterFinalFinalV0RewardsCfg = AfterFinalFinalV0RewardsCfg()
+    terminations: ProfRevisionV0_3TerminationsCfg = ProfRevisionV0_3TerminationsCfg()
+    events: ProfFinalGoalSpawnV7EventsCfg = ProfFinalGoalSpawnV7EventsCfg()
+    curriculum: dict = after_final_final_curriculum()
+
+    obstacle_observation_slots: int = 16
+    max_gray_obstacles: int = 3
+    max_white_obstacles: int = 3
+    target_bounding_box: bool = False
+    goal_success_radius: float = .03
+    goal_hold_outer_radius: float | None = None
+    debug_initial_ik_bounds: bool = False
+    debug_surface_points: bool = False
+    obb_minimum_width: float = .02
+    obb_minimum_ratio: float = .20
+    reach_near_radius: float = .10
+    formation_distance_scale: float = .05
+    wrist_wrench_observation_limits: tuple = (150., 150., 150., 8., 8., 8.)
+    red_margin: float = .023
+    rear_offset: float = .02
+    gray_padding: float = .065
+    viewer: ViewerCfg = ViewerCfg(eye=(3.5, 3.5, 3.5), lookat=(0., 0., .3))
+
+    max_obstacles: int = 10
+    allow_partial_packing: bool = True
+    placement_clearance: float = .01
+    layout_cell_size: float = .005
+    layout_geometry_epsilon: float = 1e-6
+    reset_ik_backend: str = 'warp'
+    timeout_metric_window: int = 10000
+    formation_mode: str = 'fingerprint_alignment'
+    sweep_force_fade_inner_m: float = .01
+    sweep_force_fade_outer_m: float = .03
+    sweep_precision_radius_m: float = .06
+    sweep_precision_max_multiplier: float = 2.
+    target_workspace_inset_m: float = .02
+    target_spawn_extra_inset_m: float = 0.
+    target_box_debug_vis: bool = True
+    reset_recovery_enabled: bool = False
+    reset_scene_round_budget: int = 2
+    reset_hand_batch_budget: int = 1
+    obstacle_free_force_n: float = 5.
+    obstacle_free_displacement_m: float = 0.
+    obstacle_displacement_scale_m: float = .01
+    obstacle_displacement_max_cost: float = 100.
+    adaptive_inactive_parking: bool = True
+    target_start_center_y_limit_m: float = .35
+    sweep_alignment_power: float = 8.
+    # Preserve the resolved reference fields, including dormant compatibility
+    # settings. The active sampler uses Revision FK/IK, not the legacy bank.
+    target_spawn_front_relaxation_m: float = 0.
+    goal_spawn_shelf_half_extents_m: tuple = (.20, .455)
+    goal_spawn_object_edge_clearance_m: float = .02
+    goal_spawn_hand_bottom_clearance_m: tuple = (.01, .02)
+    goal_spawn_exterior_hand_front_clearance_m: tuple = (.005, .025)
+    goal_spawn_hand_segment_width_m: float = .10
+    goal_spawn_target_segment_width_m: float = .08
+    goal_spawn_hand_target_distance_m: tuple = (.10, .30)
+    goal_spawn_hand_within_shelf_strip: bool = True
+    goal_spawn_exterior_either_side: bool = True
+    goal_spawn_recovery_batches: int = 4
+    goal_spawn_recovery_candidates: int = 64
+    goal_spawn_legacy_height_fraction: float = .5
+    goal_spawn_retry_until_found: bool = True
+    goal_spawn_hand_approach_max_angle_deg: float = 45.
+    goal_spawn_hand_approach_max_lateral_m: float = .10
+
+    fast_initial_collision_fk: bool = True
+    fast_paired_tactile_projection: bool = True
+    fast_contact_sensor_reset: bool = True
+    prefetch_reset_scenes: bool = False
+
+    fast_drl_cost: bool = True
+    # pull_half_angle_deg would constrain the command sampler to Pull only.
+    pull_reach_half_angle_deg: float = 15.
+    right_sector_angle_deg: float = 120.
+    right_sector_extra_m: float = .12
+
+    def _layout_capacity(self):
+        return 10
+
+    def __post_init__(self):
+        # Reuse the existing physical/OSC and sensor setup with our own manager components.
+        ProfFinalGoalSpawnV7EnvCfg.__post_init__(self)
+        # Match Fast Pull v6 termination in every direction, keeping the v1 reward.
+        self.terminations.shelf_failure.params['wrist_clearance'] = .040
+        if not 0 < self.pull_reach_half_angle_deg < 90:
+            raise ValueError('Invalid Pull half angle')
+        if not 0 < self.right_sector_angle_deg <= 180:
+            raise ValueError('Invalid right sector angle')
+        if not math.isfinite(self.right_sector_extra_m) or self.right_sector_extra_m <= 0:
+            raise ValueError('Invalid right sector clearance')
+        # Scene setup sets the reference contact cost. Serialize the actual starting weights.
+        for term in self.curriculum.values():
+            if 'term_name' in term.params:
+                getattr(self.rewards, term.params['term_name']).weight = term.params['points'][0][1]
+
+
+@configclass
+class AfterFinalFinalV0HighFreqEnvCfg(AfterFinalFinalV0EnvCfg):
+    """Run four 400 Hz physics steps for each 100 Hz policy action."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.sim.dt = 1.0 / 400
+        self.decimation = 4
+
+
+@configclass
+class AfterFinalFinalV0AllEnvCfg(AfterFinalFinalV0EnvCfg):
+    """Add goal-side starts only for lateral commands at the original 100/50 Hz."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.curriculum.update(lateral_spawn_curriculum())
+        self.events.object_spawn.params['scene_sampler'] = sample_all_spawn_scene
