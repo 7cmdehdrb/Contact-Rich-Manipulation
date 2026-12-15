@@ -1,8 +1,10 @@
 # Inspire Sweep Baseline
 
-**Inspire-Sweep-After-Final-v1-Pull-v4**는 Pull-v3의 Reaching 반경만 10cm에서 15cm로 늘린다. 접근 보상 계수 4.9와 목표 XY 성공 반경 3cm는 유지한다. [환경과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#after-final-v1-pull-v4)
+**Inspire-Sweep-Final-Fast-v1-Pull-v3-v0·v4-v0·v5-v0**는 각각 After-Final-v1-Pull-v3-v0·v4-v0·v5-v0를 상속한다. 4시 45분 Reaching과 부모별 학습 조건을 유지하고 관측·센서·보상 계산을 최적화한다. [환경과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#final-fast-v1-pull)
 
-**Inspire-Sweep-After-Final-v1-Pull-v3**는 Pull-v1을 상속한다. 처음부터 장애물을 0~10개 요청한다. 금지 영역 판정 반경은 5,000회 시점까지 1.5r를 유지하고 이후 2,500회마다 줄여 15,000회에 0.5r가 된다. 조작·접근·동작·선반 실패 가중치를 조정하고 장애물 변위 비용은 1.5cm부터 선형으로 증가한다. [보상과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#after-final-v1-pull-v3)
+**After-Final-v1-Pull-v3-v0·v4-v0·v5-v0**는 각각 v3·v4·v5의 Reaching 기준점만 선반 4시 45분 방향 수평 8 cm, 위로 10 cm 이동한다. 3차원 접근 반경은 10 cm다. [환경과 실행 방법](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#pull-v3-v0--pull-v4-v0--pull-v5-v0)
+
+**After-Final-v1-Pull-v3·v4·v5**는 10 cm 접근 반경과 3 cm 목표 반경을 공유한다. v3는 기본 당기기 보상, v4는 조정한 가중치와 장애물 변위 1.5 cm 이후 선형 비용, v5는 장애물 페널티 일정을 적용한다. [부모 환경](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md#after-final-v1-pull-v3)
 
 **After-Final-v1-Pull-v0·v1·v2**는 Test-v2의 당기기와 장애물 일정을 유지한다. Reaching 반경과 PPO gamma는 각각 25cm·0.98, 10cm·0.995, 25cm·0.995다. [환경 설명](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_FINAL_GOAL_SPAWN_V7_ENVIRONMENT.md)
 

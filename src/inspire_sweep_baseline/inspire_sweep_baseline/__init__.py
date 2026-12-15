@@ -2138,6 +2138,66 @@ gym.register(
 )
 
 gym.register(
+    id='Inspire-Sweep-After-Final-v1-Pull-v3-v0',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_goal_spawn_envs:AfterFinalV1PullV3V0EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:AfterFinalV1PullV3V0PPORunnerCfg',
+    },
+)
+
+gym.register(
+    id='Inspire-Sweep-After-Final-v1-Pull-v4-v0',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_goal_spawn_envs:AfterFinalV1PullV4V0EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:AfterFinalV1PullV4V0PPORunnerCfg',
+    },
+)
+
+gym.register(
+    id='Inspire-Sweep-After-Final-v1-Pull-v5-v0',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_goal_spawn_envs:AfterFinalV1PullV5V0EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:AfterFinalV1PullV5V0PPORunnerCfg',
+    },
+)
+
+gym.register(
+    id='Inspire-Sweep-Final-Fast-v1-Pull-v3-v0',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_goal_spawn_envs:FinalFastV1PullV3V0EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:FinalFastV1PullV3V0PPORunnerCfg',
+    },
+)
+
+gym.register(
+    id='Inspire-Sweep-Final-Fast-v1-Pull-v4-v0',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_goal_spawn_envs:FinalFastV1PullV4V0EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:FinalFastV1PullV4V0PPORunnerCfg',
+    },
+)
+
+gym.register(
+    id='Inspire-Sweep-Final-Fast-v1-Pull-v5-v0',
+    entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.prof_final_goal_spawn_envs:FinalFastV1PullV5V0EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.prof_final_ppo_cfg:FinalFastV1PullV5V0PPORunnerCfg',
+    },
+)
+
+gym.register(
     id='Inspire-Sweep-After-Final-v2',
     entry_point='inspire_sweep_baseline.runtime.prof_final:ProfFinalGoalSpawnV6Env',
     disable_env_checker=True,

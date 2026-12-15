@@ -150,7 +150,8 @@ class PureWrenchReader:
         com_acc = mask(data.body_com_acc_w[:, self.body_ids])
         body_quat = mask(data.body_link_quat_w[:, self.body_ids], quaternion=True)
         tensors = (child_pos, child_quat, eef_pos, eef_quat, com_pos, com_vel, com_acc, body_quat)
-        if not all(torch.isfinite(value).all() for value in tensors):
+        # Cost study: one device synchronization for all eight checks.
+        if not bool(torch.stack([torch.isfinite(value).all() for value in tensors]).all()):
             raise RuntimeError("Wrench compensation state contains non-finite values")
 
         raw_world = rotate_wrench(raw_joint, matrix_from_quat(child_quat))

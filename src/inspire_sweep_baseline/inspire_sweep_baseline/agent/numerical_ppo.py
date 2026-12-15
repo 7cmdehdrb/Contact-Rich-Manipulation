@@ -163,7 +163,17 @@ class NumericalPPO(PPO):
 
     def _check_named(self, tensors):
         # One device synchronization per boundary rather than per parameter.
-        if tensors and not bool(torch.stack([torch.isfinite(value).all() for _, value in tensors]).all()):
+        if not tensors:
+            return
+        values = [value for _, value in tensors]
+        if all(value.is_floating_point() for value in values):
+            # Cost study: one multi-tensor norm per boundary. A finite norm
+            # implies finite elements; a non-finite norm (including overflow)
+            # falls through to the exact per-tensor checks below.
+            fast_ok = bool(torch.isfinite(torch.stack(torch._foreach_norm(values))).all())
+        else:
+            fast_ok = bool(torch.stack([torch.isfinite(value).all() for value in values]).all())
+        if not fast_ok:
             for name, value in tensors:
                 self._check(name, value)
 

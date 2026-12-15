@@ -5,9 +5,11 @@ geometry, contact, reset-queue and sensor helpers retain their existing behavior
 """
 import torch
 from isaaclab.envs import ManagerBasedRLEnv
+from isaaclab.utils.math import quat_apply
 from ..mdp.common.stabilize_sweep_contact import ContactSamples
 from ..mdp.common.prof_revision_state import ProfRevisionContactAlignedState
 from ..mdp.common.prof_revision_geometry import initialize_fingers, update_geometry
+from ..mdp.common.step_cache import set_step_cache
 from .stabilize_sweep import _RecentEpisodeOutcomes
 
 
@@ -19,6 +21,8 @@ class ProfFinalEnv(ManagerBasedRLEnv):
 
     def __init__(self, cfg, render_mode=None, **kwargs):
         self._timeout_outcomes = _RecentEpisodeOutcomes(cfg.timeout_metric_window, cfg.sim.device)
+        self._fast_drl_cost = getattr(cfg, 'fast_drl_cost', False)
+        self._cost_in_step = False
         count, device = cfg.scene.num_envs, cfg.sim.device
         fast = getattr(cfg, 'reset_ik_backend', None) == 'warp'
         if fast and (cfg.max_obstacles != cfg._layout_capacity() or cfg.obstacle_observation_slots != 16):
@@ -30,6 +34,8 @@ class ProfFinalEnv(ManagerBasedRLEnv):
         self._obb_target_local_pos = torch.zeros((count, 3), device=device)
         self._obb_target_local_quat = self._obb_target_quat_w.clone()
         self._obb_live_pos_w = torch.zeros((count, 3), device=device)
+        offset = getattr(cfg, 'reach_offset_shelf_m', None)
+        self._reach_offset_shelf = None if offset is None else self._obb_live_pos_w.new_tensor(offset)
         self._obb_live_quat_w = self._obb_target_quat_w.clone()
         self._obb_obstacle_pos_w = torch.zeros((count, 16, 3), device=device)
         self._obb_obstacle_quat_w = torch.zeros((count, 16, 4), device=device)
@@ -64,6 +70,14 @@ class ProfFinalEnv(ManagerBasedRLEnv):
         self._metric_min_distance = torch.full((count,), float('inf'), device=device)
         super().__init__(cfg=cfg, render_mode=render_mode, **kwargs)
         self._stabilize_contacts=ContactSamples(self)
+        # Cost study: with no GUI, no RTX sensor and no render mode nothing draws
+        # the frame markers, but an active debug view makes the FrameTransformer
+        # recompute on every physics substep. Lazily computed data are the same.
+        if (self._fast_drl_cost and render_mode is None and not self.sim.has_gui()
+                and not self.sim.has_rtx_sensors()):
+            for name, sensor in self.scene.sensors.items():
+                if getattr(sensor.cfg, 'debug_vis', False):
+                    sensor.set_debug_vis(False)
 
     def _create_state(self, count, device, cfg):
         return ProfRevisionContactAlignedState(
@@ -90,6 +104,14 @@ class ProfFinalEnv(ManagerBasedRLEnv):
 
     def _update_geometry(self, ids=None):
         update_geometry(self, ids)
+
+    def _reach_hand_position(self, rows=slice(None)):
+        """Shift only the reach input so hand - center equals EEF - (live OBB + offset)."""
+        hand = self.scene['ee_frame'].data.target_pos_w[rows, 0]
+        if self._reach_offset_shelf is None:
+            return hand
+        shelf_quat = self.scene['shelf'].data.root_quat_w[rows]
+        return hand - quat_apply(shelf_quat, self._reach_offset_shelf.expand_as(hand))
 
     def _target_linear_speed(self, data):
         return data.object_lin_vel_w[:, 0].norm(dim=-1)
@@ -146,7 +168,7 @@ class ProfFinalEnv(ManagerBasedRLEnv):
                 self._stabilize_state.finish(
                     self._obb_live_pos_w, self.command_manager.get_command('target_goal_pos'),
                     contacts.force_sum/contacts.samples, contacts.contact, contacts.all_valid,
-                    self.scene['ee_frame'].data.target_pos_w[:, 0], self.cfg.reach_near_radius)
+                    self._reach_hand_position(), self.cfg.reach_near_radius)
                 state = self._stabilize_state
                 values = torch.stack((state.reach_distance,
                     state.reach_excess, state.reach_delta, self._finger_gaps.sum(-1),
@@ -160,6 +182,9 @@ class ProfFinalEnv(ManagerBasedRLEnv):
                 self._prof_step_metrics = {f'ProfRevision/{name}': values[i] for i, name in enumerate(names)}
                 self._prof_step_metrics.update(self._additional_step_metrics())
         self.scene.update=capture
+        if self._fast_drl_cost:
+            self._cost_in_step = True
+            set_step_cache(self, True)
         try:
             result = super().step(action)
             # Captured before automatic reset, including the terminal transition.
@@ -173,6 +198,9 @@ class ProfFinalEnv(ManagerBasedRLEnv):
             return result
         finally:
             self.scene.update=update
+            if self._fast_drl_cost:
+                self._cost_in_step = False
+                set_step_cache(self, False)
 
     def set_learning_iteration(self, iteration):
         if not isinstance(iteration, int) or isinstance(iteration, bool) or iteration < 0:
@@ -211,6 +239,16 @@ class ProfFinalEnv(ManagerBasedRLEnv):
             self._metric_min_distance, torch.where(valid[:, 0], distance, float('inf')))
 
     def _reset_idx(self, env_ids):
+        if not self._cost_in_step:
+            return self._reset_idx_body(env_ids)
+        caching = self._cost_step_cache_on
+        set_step_cache(self, False)
+        try:
+            self._reset_idx_body(env_ids)
+        finally:
+            set_step_cache(self, caching)
+
+    def _reset_idx_body(self, env_ids):
         # Read the terminal outcome before parent reset overwrites the goal/poses.
         completed = ((self.episode_length_buf[env_ids] > 0)
                      & self.termination_manager.dones[env_ids])
@@ -246,7 +284,7 @@ class ProfFinalEnv(ManagerBasedRLEnv):
         self._update_geometry(env_ids)
         self._stabilize_state.reset(env_ids, self._obb_live_pos_w[env_ids],
             self.command_manager.get_command('target_goal_pos')[env_ids],
-            self.scene['ee_frame'].data.target_pos_w[env_ids, 0], self.cfg.reach_near_radius)
+            self._reach_hand_position(env_ids), self.cfg.reach_near_radius)
         self.action_manager._action[env_ids, 6:] = 0.
         self.action_manager._prev_action[env_ids, 6:] = 0.
         self._initial_object_positions_w[env_ids] = self.scene['object_collection'].data.object_pos_w[env_ids]

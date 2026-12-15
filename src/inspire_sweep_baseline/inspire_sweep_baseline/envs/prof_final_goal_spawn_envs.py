@@ -325,6 +325,40 @@ class AfterFinalV1PullV5EnvCfg(AfterFinalV1PullV3EnvCfg):
         self.curriculum = pull_obstacle_penalty_curriculum(self.rewards)
 
 
+# Shelf top view: +X at 6 o'clock, +Y at 3. Aim at 4:45, above the live OBB.
+_PULL_REACH_OFFSET_M = (.08 * math.cos(math.radians(37.5)), .08 * math.sin(math.radians(37.5)), .10)
+
+
+@configclass
+class AfterFinalV1PullV3V0EnvCfg(AfterFinalV1PullV3EnvCfg):
+    reach_offset_shelf_m: tuple = _PULL_REACH_OFFSET_M
+
+
+@configclass
+class AfterFinalV1PullV4V0EnvCfg(AfterFinalV1PullV4EnvCfg):
+    reach_offset_shelf_m: tuple = _PULL_REACH_OFFSET_M
+
+
+@configclass
+class AfterFinalV1PullV5V0EnvCfg(AfterFinalV1PullV5EnvCfg):
+    reach_offset_shelf_m: tuple = _PULL_REACH_OFFSET_M
+
+
+@configclass
+class FinalFastV1PullV3V0EnvCfg(AfterFinalV1PullV3V0EnvCfg):
+    fast_drl_cost: bool = True
+
+
+@configclass
+class FinalFastV1PullV4V0EnvCfg(AfterFinalV1PullV4V0EnvCfg):
+    fast_drl_cost: bool = True
+
+
+@configclass
+class FinalFastV1PullV5V0EnvCfg(AfterFinalV1PullV5V0EnvCfg):
+    fast_drl_cost: bool = True
+
+
 @configclass
 class AfterFinalV2EnvCfg(AfterFinalV1EnvCfg):
     """Anneal only the obstacle radius tested against reserved regions at reset."""

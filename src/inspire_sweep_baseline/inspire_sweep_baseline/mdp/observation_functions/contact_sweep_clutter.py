@@ -57,11 +57,27 @@ class PureWristWrench(ManagerTermBase):
         self._cached_step = None
 
     def reset(self, env_ids=None):
-        self._cached_step = None
+        # Cost study: a reset inside the step that produced the cached sample
+        # changes only the reset rows. Those rows read as invalid (six zeros)
+        # until the next physics step, so re-masking the cached sample gives
+        # the same values as a fresh read; other steps drop the cache.
+        env = self._env
+        if (getattr(env, '_cost_in_step', False) and self._sample is not None and env_ids is not None
+                and self._cached_step == (env.common_step_counter, env._sim_step_counter)):
+            self._remask = True
+        else:
+            self._cached_step = None
 
     def _read(self, env):
         key = (env.common_step_counter, env._sim_step_counter)
+        if key == self._cached_step and getattr(self, '_remask', False):
+            valid = env.sensor_data_fresh[:, None]
+            self._sample = type(self._sample)(*(torch.where(valid, value, 0.) for value in (
+                self._sample.raw_eef, self._sample.support_eef, self._sample.pure_eef,
+                self._sample.raw_world, self._sample.support_world, self._sample.pure_world)))
+            self._remask = False
         if key != self._cached_step:
+            self._remask = False
             if self._reader is None:
                 self._reader = PureWrenchReader(env.scene["robot"], gravity_w=env.cfg.sim.gravity)
             frame = env.scene["ee_frame"].data

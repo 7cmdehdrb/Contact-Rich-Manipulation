@@ -44,6 +44,12 @@ def push_fast(env, speed_condition=0.3):
 
 def shelf_collision(env, threshold=0.1, check_fingers=True, wrist_clearance=0.07):
     """Terminate on shelf motion or wrist clearance below the supplied meters."""
+    from ..common.step_cache import step_cached
+    return step_cached(env, ('shelf_collision', threshold, check_fingers, wrist_clearance),
+                       lambda: _shelf_collision(env, threshold, check_fingers, wrist_clearance))
+
+
+def _shelf_collision(env, threshold=0.1, check_fingers=True, wrist_clearance=0.07):
     shelf = env.scene["shelf"].data
     height = shelf.root_pos_w[:, 2] + 1.05
     wrist = env.scene["wrist_frame"].data.target_pos_w[:, 0, 2] - height

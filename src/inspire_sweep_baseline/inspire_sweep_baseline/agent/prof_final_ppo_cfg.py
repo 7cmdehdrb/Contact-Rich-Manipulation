@@ -280,5 +280,35 @@ class AfterFinalV1PullV5PPORunnerCfg(AfterFinalV1PullV3PPORunnerCfg):
 
 
 @configclass
+class AfterFinalV1PullV3V0PPORunnerCfg(AfterFinalV1PullV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v3-v0'
+
+
+@configclass
+class AfterFinalV1PullV4V0PPORunnerCfg(AfterFinalV1PullV4PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v4-v0'
+
+
+@configclass
+class AfterFinalV1PullV5V0PPORunnerCfg(AfterFinalV1PullV5PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_v1-pull-v5-v0'
+
+
+@configclass
+class FinalFastV1PullV3V0PPORunnerCfg(AfterFinalV1PullV3V0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_final_fast_v1-pull-v3-v0'
+
+
+@configclass
+class FinalFastV1PullV4V0PPORunnerCfg(AfterFinalV1PullV4V0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_final_fast_v1-pull-v4-v0'
+
+
+@configclass
+class FinalFastV1PullV5V0PPORunnerCfg(AfterFinalV1PullV5V0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_final_fast_v1-pull-v5-v0'
+
+
+@configclass
 class AfterFinalV2PPORunnerCfg(AfterFinalV1PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_v2'

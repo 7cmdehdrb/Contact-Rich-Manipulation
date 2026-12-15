@@ -86,6 +86,7 @@ class ObstacleProtection:
         self.rest = mass[:, 1:].to(device)*sum(v*v for v in env.cfg.sim.gravity)**.5
         self.views = [env.scene[f'obstacle_load_{i}'].contact_physx_view for i in range(16)]
         self.samples = 0
+        self._warp_outputs = None
 
     def reset(self, ids):
         env = self.env
@@ -118,24 +119,32 @@ class ObstacleProtection:
         self.live.copy_(pos+quat_apply(quat, self.local))
         delta = (self.live-self.initial).norm(dim=-1)
         self.maximum.copy_(torch.where(self.valid, torch.maximum(self.maximum, delta), 0.))
+        # Cost study: the persistent outputs keep their storage, so their Warp
+        # views are made once; the stream and integer casts are made once per
+        # capture instead of per view. Same kernels, inputs and order.
+        if self._warp_outputs is None:
+            self._warp_outputs = (wp.from_torch(self.loads), wp.from_torch(self.static_normal),
+                                  wp.from_torch(self.point_valid))
+        loads, static_load, point_valid = self._warp_outputs
+        dt, device, count_envs = env.physics_dt, str(env.device), env.num_envs
+        stream = wp.stream_from_torch(torch.cuda.current_stream(env.device))
         for i, view in enumerate(self.views):
-            scalar, points, normals, _, count, start = view.get_contact_data(dt=env.physics_dt)
-            friction, anchors, fcount, fstart = view.get_friction_data(dt=env.physics_dt)
+            scalar, points, normals, _, count, start = view.get_contact_data(dt=dt)
+            friction, anchors, fcount, fstart = view.get_friction_data(dt=dt)
             # Friction anchors and normal points are not paired by this API.
             # Sum their magnitudes: a conservative no-cancellation load bound.
-            all_normal = view.get_net_contact_forces(dt=env.physics_dt).reshape(env.num_envs, 3)
+            all_normal = view.get_net_contact_forces(dt=dt).reshape(count_envs, 3)
+            count, fcount = count.long(), fcount.long()
             # GPU point filters do not support this shelf's triangle mesh.
             # Its residual normal resultant is included, explicitly lower fidelity.
-            stream = wp.stream_from_torch(torch.cuda.current_stream(env.device))
-            wp.launch(_load_points, dim=env.num_envs, inputs=[
+            wp.launch(_load_points, dim=count_envs, inputs=[
                 wp.from_torch(scalar.flatten()), wp.from_torch(normals, dtype=wp.vec3),
-                wp.from_torch(count.long()), wp.from_torch(start.long()),
-                wp.from_torch(friction, dtype=wp.vec3), wp.from_torch(fcount.long()),
+                wp.from_torch(count), wp.from_torch(start.long()),
+                wp.from_torch(friction, dtype=wp.vec3), wp.from_torch(fcount),
                 wp.from_torch(fstart.long()), wp.from_torch(all_normal, dtype=wp.vec3),
-                wp.from_torch(self.loads), wp.from_torch(self.static_normal),
-                wp.from_torch(self.point_valid), i], device=str(env.device), stream=stream)
-            self.sensor_valid &= ((count.long().sum() < len(scalar))
-                                   & (fcount.long().sum() < len(friction)))
+                loads, static_load, point_valid, i], device=device, stream=stream)
+            self.sensor_valid &= ((count.sum() < len(scalar))
+                                   & (fcount.sum() < len(friction)))
         self.sensor_valid &= self.point_valid.all(-1)
         active = env._active_object_mask[:, 1:]
         self.loads.mul_(active)
@@ -145,11 +154,14 @@ class ObstacleProtection:
         # Invalid sensor data is conservative rather than silently free.
         rate = torch.where(self.sensor_valid, cost.sum(-1).clamp_max(100.), 100.)
         self.contact_rate.add_((rate-self.contact_rate)/self.samples)
-        self.displacement_increment.copy_(displacement_potential_increment(
-            self.maximum, self.previous, env.cfg.obstacle_free_displacement_m,
-            env.cfg.obstacle_displacement_scale_m,
-            getattr(env.cfg, 'obstacle_displacement_max_cost', None),
-            linear_after_m=getattr(env.cfg, 'obstacle_displacement_linear_after_m', None)))
+        if not getattr(env.cfg, 'fast_drl_cost', False) or self.samples == env.cfg.decimation:
+            # Read only after the last substep (reward, metrics); earlier
+            # substeps' values were overwritten before any read.
+            self.displacement_increment.copy_(displacement_potential_increment(
+                self.maximum, self.previous, env.cfg.obstacle_free_displacement_m,
+                env.cfg.obstacle_displacement_scale_m,
+                getattr(env.cfg, 'obstacle_displacement_max_cost', None),
+                linear_after_m=getattr(env.cfg, 'obstacle_displacement_linear_after_m', None)))
 
     def metrics(self):
         return {'ObstacleProtection/contact_load_peak_n': self.loads.max(),

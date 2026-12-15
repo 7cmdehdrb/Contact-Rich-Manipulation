@@ -101,3 +101,33 @@ def test_volume_policy_is_exact_without_overflow(load_mdp, device):
     volume = child.observe_goal_spawn_volume_batch(boxes, active)
     for a, b in zip(legacy, volume):
         assert torch.equal(a, b)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason='requires two CUDA streams')
+def test_observer_scratch_reuse_across_streams(load_mdp):
+    observer = importlib.import_module('_baseline_cpu_pkg.mdp.common.prof_final_spawn_observer')
+    generator = torch.Generator(device='cuda:0').manual_seed(42)
+
+    def scene(n):
+        boxes = torch.rand(n, 17, 7, device='cuda:0', generator=generator)
+        boxes[..., 3:6] = .02 + .10 * boxes[..., 3:6]
+        active = torch.ones(n, 17, dtype=torch.bool, device='cuda:0')
+        return boxes, active
+
+    calls = [(observer.observe_goal_spawn_batch, scene(512)),
+             (observer.observe_goal_spawn_volume_batch, scene(413))]
+    expected = [fn(*args) for fn, args in calls]
+    streams = [torch.cuda.Stream(device=0) for _ in calls]
+    for stream in streams:
+        stream.wait_stream(torch.cuda.current_stream(0))
+    # Submit both kernels before waiting. Only K2 orders the shared scratch writes.
+    for _ in range(4):
+        actual = []
+        for stream, (fn, args) in zip(streams, calls):
+            with torch.cuda.stream(stream):
+                actual.append(fn(*args))
+        for stream in streams:
+            torch.cuda.current_stream(0).wait_stream(stream)
+        for reference, result in zip(expected, actual):
+            for x, y in zip(reference, result):
+                assert torch.equal(x, y)
