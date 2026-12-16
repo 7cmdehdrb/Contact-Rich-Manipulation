@@ -139,3 +139,60 @@ class ProfFinalGoalSpawnV6State(ProfRevisionContactAlignedState):
             + self.force_influence*self.alignment.pow(self.alignment_power))
         gate = self.contact_recognized & contact & valid
         self.precision_positive.copy_(self.weighted_delta.clamp_min(0.) * gate * self.effective_alignment)
+
+
+class AfterFinalFinalMotionState(ProfRevisionState):
+    """One-step distance credit with a short causal window for motion direction."""
+
+    def __init__(self, count, device, radius, multiplier, alignment_power=8., window=4):
+        super().__init__(count, device)
+        if (not isinstance(window, int) or window < 1 or radius <= 0 or multiplier < 1
+                or alignment_power < 1 or not all(map(math.isfinite, (radius, multiplier, alignment_power)))):
+            raise ValueError('Invalid motion window, precision radius, multiplier or alignment power')
+        self.radius, self.multiplier, self.alignment_power = radius, multiplier, alignment_power
+        self.history = self.distance.new_zeros(window, count, 2)
+        self.cursor = 0
+        self.distance_sensitivity = torch.zeros_like(self.distance)
+        self.effective_alignment = torch.zeros_like(self.distance)
+        self.weighted_delta = torch.zeros_like(self.distance)
+        self.precision_positive = torch.zeros_like(self.distance)
+        self.precision_retreat = torch.zeros_like(self.distance)
+
+    def reset(self, ids, center, goal, hand, near_radius):
+        super().reset(ids, center, goal, hand, near_radius)
+        # Filling every slot with P0 also handles partial resets at any cursor.
+        self.history[:, ids] = center[:, :2]
+        for buffer in (self.distance_sensitivity, self.effective_alignment, self.weighted_delta,
+                       self.precision_positive, self.precision_retreat):
+            buffer[ids] = 0.
+
+    def finish(self, center, goal, mean_force, contact, valid, hand, near_radius):
+        anchor = self.history[self.cursor]
+        motion, toward = center[:, :2]-anchor, goal[:, :2]-anchor
+        anchor.copy_(center[:, :2])
+        self.cursor = (self.cursor+1) % len(self.history)
+        speed, length = motion.norm(dim=-1), toward.norm(dim=-1)
+        usable = (speed > 1.e-6) & (length > 1.e-6)
+        cosine = (motion*toward).sum(-1) / torch.where(usable, speed*length, 1.)
+        self.alignment.copy_(torch.where(usable, cosine.clamp(0., 1.), 0.))
+        self.effective_alignment.copy_(self.alignment.pow(self.alignment_power))
+        current = contact & valid
+        self.contact_history[:, 1:] = self.contact_history[:, :-1].clone()
+        self.contact_history[:, 0] = current
+        self.contact_recognized.copy_(self.contact_history.sum(-1) >= 2)
+        gate = self.contact_recognized & current
+        self.distance.copy_((goal[:, :2]-center[:, :2]).norm(dim=-1))
+        progress = self.previous_distance-self.distance
+        self.positive.copy_(progress.clamp_min(0.) * gate * self.alignment)
+        self.retreat.copy_((-progress).clamp_min(0.))
+        self.distance_sensitivity.copy_(sweep_distance_sensitivity(self.distance, self.radius, self.multiplier))
+        self.weighted_delta.copy_(
+            sweep_weighted_distance(self.previous_distance, self.radius, self.multiplier)
+            - sweep_weighted_distance(self.distance, self.radius, self.multiplier))
+        self.precision_positive.copy_(self.weighted_delta.clamp_min(0.) * gate * self.effective_alignment)
+        self.precision_retreat.copy_((-self.weighted_delta).clamp_min(0.))
+        self.previous_distance.copy_(self.distance)
+        self.reach_distance.copy_((hand-center).norm(dim=-1))
+        excess = (self.reach_distance-near_radius).clamp_min(0.)
+        self.reach_delta.copy_(self.reach_excess-excess)
+        self.reach_excess.copy_(excess)

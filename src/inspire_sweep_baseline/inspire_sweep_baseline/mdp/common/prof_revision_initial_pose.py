@@ -287,7 +287,7 @@ def swept_hand_shelf_clear(low, high, eef, target, goal, shelf_low, shelf_high, 
 @torch.no_grad()
 def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat,
                       shelf_pos, shelf_quat, default_quat, params, outside, *, target_yaw=None,
-                      same_limit=None, parallel_trials=False):
+                      same_limit=None, parallel_trials=False, motion=None):
     """Choose the hand BEFORE clutter, rejecting singular and rear-base poses."""
     from .wrench_refactor_ik import initial_pose_quality
     if not hasattr(env, '_initial_pose_collision'):
@@ -300,6 +300,11 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
     # Small goal-side cache misses: keep all 64 attempts but run one batched
     # IK/FK pass. Large resets retain the original bounded working set.
     n, k = len(ids), 64 if parallel_trials else 8
+    if motion is not None:
+        from .prof_final_spawn_directions import motion_candidates, motion_boundary, motion_direction
+        direction = motion_direction(target, goal, env.cfg.pull_reach_half_angle_deg)
+        motion.direction[ids] = direction
+        palm = next(i for i, path in enumerate(model.paths) if path.endswith('/inspire_palm_force_sensor'))
     base_local = quat_apply_inverse(shelf_quat, base_pos-shelf_pos)
     rotation = quat_mul(quat_conjugate(shelf_quat), base_quat)
     bounds = env._revision_bounds_t[ids, 0]
@@ -326,7 +331,8 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
     tested = 0
     # A geometrically impossible goal should reach command recovery promptly,
     # rather than paying 256 IK/FK candidates for every hand proposal.
-    batch_budget = 64 // k
+    batch_budget = 64 // k if motion is None else 16
+    attempts = 0
     certified = getattr(env, '_certified_hand_scene_cache', None)
     if (getattr(getattr(env, 'cfg', None), 'reset_recovery_enabled', False)
             and certified is not None and bool(certified['valid'][ids].all())):
@@ -334,14 +340,23 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
     for batch in range(batch_budget):
         if not len(pending):
             break
+        if motion is not None:
+            # Bound full-reset scratch, but solve sparse resets in one GPU pass.
+            k = min(64-attempts, max(4, 8192//len(pending)))
+            if not k:
+                break
+            attempts += k
         pids = ids[pending]
         def expand(t):
             return t[pending, None].expand(-1, k, *t.shape[1:]).flatten(0, 1).contiguous()
         center_rule = params.get('four_direction_hand_start', False)
-        xy = hand_start_candidates(base_local[pending, 0], outside[pending], rng, params, k,
-            target=target_center[pending] if center_rule else target[pending],
-            goal=goal[pending]+offset[pending, :2] if center_rule else goal[pending],
-            same_limit=None if same_limit is None else same_limit[pending])
+        if motion is not None:
+            xy, exterior_mask = motion_candidates(target_center[pending], direction[pending], rng, params, k)
+        else:
+            xy = hand_start_candidates(base_local[pending, 0], outside[pending], rng, params, k,
+                target=target_center[pending] if center_rule else target[pending],
+                goal=goal[pending]+offset[pending, :2] if center_rule else goal[pending],
+                same_limit=None if same_limit is None else same_limit[pending])
         poses = default_local[pending, None].expand(-1, k, -1).clone()
         poses[..., :2] = xy
         poses[..., 2] += (2*torch.rand((len(pending), k), device=target.device, generator=rng)-1)*params['height_jitter']
@@ -365,19 +380,41 @@ def select_hand_start(env, ids, target, goal, default_local, base_pos, base_quat
             expand(target_center[:, :2]), expand(goal+offset[:, :2]), model.shelf_low, model.shelf_high)
         front = ((hand_high[:, 0] <= expand(base_local)[:, 0]-params['base_front_margin_m'])
                  & (hand_low[:, 0] >= -.195))
-        exterior = ~expand(outside) | (hand_low[:, 0] >= .205)
-        valid &= quality & tilt & self_clear & clear & lane & front & exterior & shelf_transit
-        if params.get('four_direction_hand_start', False):
+        exterior_rows = expand(outside) if motion is None else exterior_mask.flatten()
+        exterior = ~exterior_rows | (hand_low[:, 0] >= .205)
+        if motion is not None:
+            positions, rotations = model.link_poses(joints, expand(base_local), expand(rotation))
+            axis = torch.zeros_like(hand_low)
+            axis[:, 2] = 1.
+            normal = quat_apply(rotations[:, palm], axis)
+            to_target = expand(target_center)-positions[:, palm]
+            palm_dot = (normal*to_target).sum(-1)/to_target.norm(dim=-1).clamp_min(1.e-9)
+            sector = expand(direction)
+            boundary, region, depth, width, limit = motion_boundary(poses.flatten(0, 1),
+                hand_low, hand_high, expand(target_center), expand(half), sector, palm_dot,
+                exterior_rows, params, motion.coefficients)
+            in_front = poses[..., 0].flatten() <= expand(base_local)[:, 0]-params['base_front_margin_m']
+            route = clear & lane & front & exterior & shelf_transit & in_front
+            valid &= quality & tilt & self_clear
+            motion.record_candidates(sector, region, valid, route, boundary)
+            valid &= route & boundary
+        else:
+            valid &= quality & tilt & self_clear & clear & lane & front & exterior & shelf_transit
+        if motion is None and params.get('four_direction_hand_start', False):
             from .prof_final_spawn_directions import direction_start_valid
             valid &= direction_start_valid(poses.flatten(0, 1), hand_low, hand_high,
                 expand(target_center), expand(half), expand(goal+offset[:, :2]),
                 None if same_limit is None else expand(same_limit))
-        elif params.get('opposite_push_side', False):
+        elif motion is None and params.get('opposite_push_side', False):
             valid &= opposite_push_side_clearance(hand_low, hand_high, expand(target_center),
                 expand(half), expand(goal+offset[:, :2])) >= .003
         valid = valid.view(-1, k)
         found, first = valid.any(-1), valid.long().argmax(-1)
         rows, selected = pending[found], first[found]
+        if motion is not None:
+            picks = found.nonzero().flatten()*k+selected
+            motion.region[ids[rows]] = region[picks]
+            motion.geometry[ids[rows]] = torch.stack((depth, width, limit, palm_dot), -1)[picks]
         values = dict(pose=poses, angles=angles, pe=pe, re=re, condition=condition,
                       quat=quat, hand=hand, drive=drive, rpy=rpy)
         for name, value in values.items():

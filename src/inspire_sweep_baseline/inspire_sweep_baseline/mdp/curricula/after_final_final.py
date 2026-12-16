@@ -32,3 +32,19 @@ def lateral_spawn_curriculum():
         })
         for column, name in enumerate(('same_side_probability', 'same_side_limit_m'), start=1)
     }
+
+
+def motion_curriculum():
+    """Separate action cost, clutter costs, layout difficulty and continuous spawn widths."""
+    from ..curriculum_functions.after_final_final import FIRST_COST_STEPS, motion_spawn_schedule
+
+    terms = after_final_final_curriculum()
+    action, clutter, radius = FIRST_COST_STEPS
+    for name, first in (('action_rate_weight', action), ('obstacle_contact_weight', clutter),
+                        ('obstacle_displacement_weight', clutter), ('forbidden_radius_scale', radius)):
+        params = terms[name].params
+        initial, final = params['points']
+        params.update(points=((first-3000, initial[1]), (first+18000, final[1])), interval=3000)
+    for name, start in (('lateral_spawn_phase', 5000), ('pull_spawn_phase', 6000), ('push_spawn_phase', 7000)):
+        terms[name] = CurriculumTermCfg(func=motion_spawn_schedule, params={'name': name, 'start': start})
+    return terms

@@ -2038,6 +2038,16 @@ gym.register(
 )
 
 gym.register(
+    id='Inspire-Sweep-After-Final-Final-v1',
+    entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV1Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV1EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV1PPORunnerCfg',
+    },
+)
+
+gym.register(
     id='Inspire-Sweep-After-Final-Final-v0',
     entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV0Env',
     disable_env_checker=True,
@@ -2073,7 +2083,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         'env_cfg_entry_point': 'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV0HighFreqEnvCfg',
-        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV0PPORunnerCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV0HighFreqPPORunnerCfg',
     },
 )
 

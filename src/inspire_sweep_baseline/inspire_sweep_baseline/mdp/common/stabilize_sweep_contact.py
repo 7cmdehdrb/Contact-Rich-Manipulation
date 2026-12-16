@@ -29,7 +29,7 @@ def _reduce(force: wp.array(dtype=wp.vec3), point: wp.array(dtype=wp.vec3),  # t
     valid[row,pair]=ok
 
 
-def reduce_contacts(force,point,counts,starts,com):
+def reduce_contacts(force,point,counts,starts,com,*,finger_sample=None):
     if force.ndim!=2 or force.shape[-1]!=3 or point.shape!=force.shape:
         raise ValueError('Contact vectors and points must be [capacity,3]')
     if counts.ndim!=2 or counts.shape!=starts.shape or com.shape!=(len(counts),3):
@@ -46,6 +46,9 @@ def reduce_contacts(force,point,counts,starts,com):
         device=str(force.device),stream=stream)
     # A full shared buffer may have truncated contacts; never admit it to Gate.
     complete=(counts.clamp_min(0).sum()<len(force)) | (counts.sum()==0)
+    if finger_sample is not None:
+        mask, touched = finger_sample
+        touched.logical_or_(((load*mask).sum(1) >= .01) & valid.all(1) & complete)
     return total.sum(1),torque.sum(1),load.sum(1),valid.all(1)&complete
 
 
@@ -97,15 +100,19 @@ class ContactSamples:
         self.load=torch.zeros(n,device=device);self.valid=torch.zeros(n,device=device,dtype=torch.bool)
         self.force_sum=torch.zeros_like(self.force);self.squeeze_sum=torch.zeros_like(self.load)
         self.contact=torch.zeros_like(self.valid);self.all_valid=torch.zeros_like(self.valid)
+        self.finger_sample = getattr(env, '_motion_finger_sample', None)
         self.samples=0
 
     def begin(self):
+        if self.finger_sample is not None:
+            self.finger_sample[1].zero_()
         self.samples=0;self.force_sum.zero_();self.squeeze_sum.zero_();self.contact.zero_();self.all_valid.fill_(True)
 
     def capture(self,env,target_index=0):
         com=env.scene['object_collection'].data.object_com_pos_w[:,target_index]
         scalar,points,normals,_,counts,starts=self.view.get_contact_data(dt=env.physics_dt)
-        normal,torque,load,valid=reduce_contacts(scalar.reshape(-1,1)*normals,points,counts,starts,com)
+        normal,torque,load,valid=reduce_contacts(scalar.reshape(-1,1)*normals,points,counts,starts,com,
+                                                 finger_sample=self.finger_sample)
         # Reduction precedes the second API call: counts/starts are shared by PhysX.
         friction,anchors,counts,starts=self.view.get_friction_data(dt=env.physics_dt)
         tangent,moment,_,friction_valid=reduce_contacts(friction,anchors,counts,starts,com)

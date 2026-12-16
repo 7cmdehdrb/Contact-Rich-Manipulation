@@ -7,8 +7,8 @@ from isaaclab.utils import configclass
 from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
-from ..mdp.common.prof_final_revision_spawn import sample_all_spawn_scene
-from ..mdp.curricula.after_final_final import after_final_final_curriculum, lateral_spawn_curriculum
+from ..mdp.common.prof_final_revision_spawn import sample_all_spawn_scene, sample_motion_spawn_scene
+from ..mdp.curricula.after_final_final import after_final_final_curriculum, lateral_spawn_curriculum, motion_curriculum
 from ..mdp.events.prof_final_goal_spawn import ProfFinalGoalSpawnV7EventsCfg
 from ..mdp.observations.prof_final import ProfFinalObservationsCfg
 from ..mdp.rewards.after_final_final import AfterFinalFinalV0RewardsCfg
@@ -154,3 +154,15 @@ class AfterFinalFinalV0StablizedEnvCfg(AfterFinalFinalV0EnvCfg):
         for asset in self.scene.object_collection.rigid_objects.values():
             asset.spawn.rigid_props.max_depenetration_velocity = 1.0
             asset.spawn.collision_props.contact_offset = .005
+
+
+@configclass
+class AfterFinalFinalV1EnvCfg(AfterFinalFinalV0EnvCfg):
+    """Keep Fast physics and PPO settings. Only new episodes use updated spawn limits."""
+
+    sweep_motion_steps: int = 4
+    curriculum: dict = motion_curriculum()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.object_spawn.params.update(scene_sampler=sample_motion_spawn_scene, retry_occluded_target=True)

@@ -395,7 +395,7 @@ def _select_shared_hand_start(env, ids, target, goal, default_local, base_pos,
 @torch.no_grad()
 def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
                                 shelf_pos, shelf_quat, default_quat, params, command_params,
-                                *, side_requests=None):
+                                *, side_requests=None, motion=None):
     """Fresh coupled geometry/IK; keep searching instead of budget exceptions.
 
     Preserve Revision's initial 20% outside draw and same-command exterior
@@ -424,8 +424,9 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     selected = torch.rand((n, 16), device=ids.device, generator=rng).argsort(-1)[:, :limit]+1
     budget = requested.clone() if partial else requested
     obstacle_yaw = torch.rand((n, limit), device=ids.device, generator=rng)*2*math.pi-math.pi
-    outside = torch.rand(n, device=ids.device, generator=env._goal_reset_rng) < params['outside_fraction']
-    four_way = params.get('four_direction_hand_start', False)
+    outside = (torch.rand(n, device=ids.device, generator=env._goal_reset_rng) < params['outside_fraction']
+               if motion is None else torch.zeros(n, dtype=torch.bool, device=ids.device))
+    four_way = motion is None and params.get('four_direction_hand_start', False)
     if four_way:
         from .prof_final_spawn_directions import negative_x_goal
         outside &= ~negative_x_goal(target, goal)
@@ -445,10 +446,16 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
         while len(pending):
             p = pending
             target3 = torch.cat((target[p], layout.spawn_z[ids[p], 0, None]), -1)
-            pose, reservation = _select_shared_hand_start(env, ids[p], target3, goal[p], default_local[p],
-                base_pos[p], base_quat[p], shelf_pos[p], shelf_quat[p], default_quat[p], params, outside[p],
-                layout.target_yaw[ids[p]], allow_fresh=rounds > 0 and rounds % 8 == 0,
-                same_limit=None if side_requests is None else side_requests.limits[p])
+            args = (env, ids[p], target3, goal[p], default_local[p], base_pos[p], base_quat[p],
+                    shelf_pos[p], shelf_quat[p], default_quat[p], params, outside[p])
+            if motion is None:
+                pose, reservation = _select_shared_hand_start(*args,
+                    layout.target_yaw[ids[p]], allow_fresh=rounds > 0 and rounds % 8 == 0,
+                    same_limit=None if side_requests is None else side_requests.limits[p])
+            else:
+                pose, reservation = select_hand_start(*args, target_yaw=layout.target_yaw[ids[p]], motion=motion)
+                outside[p] = pose['pose'][:, 0] > .2
+                pose.update(reused=0, cached_rows=torch.zeros_like(pose['complete']))
             tested += pose['tested']
             reused += pose['reused']
             if reservations is None:
@@ -477,16 +484,20 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
             pending = p[~accepted]
             rounds += 1
             if len(pending):
+                if motion is not None:
+                    # Partial packing is enabled: packed rows fail only on visibility.
+                    motion.record_retry(ids[pending], pose['complete'][~accepted])
                 # Try the other window once for same-side starts, including
                 # exterior-first rows. Leave ordinary and -X retries unchanged.
                 if side_requests is not None and rounds % 2:
                     same = pending[side_requests.limits[pending] > 0]
                     previous_outside = outside[same].clone()
-                fallback = pending[~outside[pending]]
-                if four_way:
-                    fallback = fallback[~negative_x_goal(target[fallback], goal[fallback])]
-                outside[fallback] = True
-                fallbacks += len(fallback)
+                if motion is None:
+                    fallback = pending[~outside[pending]]
+                    if four_way:
+                        fallback = fallback[~negative_x_goal(target[fallback], goal[fallback])]
+                    outside[fallback] = True
+                    fallbacks += len(fallback)
                 if side_requests is not None and rounds % 2:
                     outside[same] = ~previous_outside
                 if rounds % 2 == 0:
@@ -522,6 +533,13 @@ def sample_revision_spawn_scene(env, ids, default_local, base_pos, base_quat,
     if hasattr(layout, 'forbidden_scale'):
         env._initial_pose_metrics['Curriculum/forbidden_radius_scale'] = layout.forbidden_scale
     return local, yaw, active, goal-target, requested, desired, angles, pe, re
+
+
+@torch.no_grad()
+def sample_motion_spawn_scene(env, ids, *args, **kwargs):
+    """V1 samples continuous XY before IK on every attempt, including recovery."""
+    env._motion_spawn.configure(env)
+    return sample_revision_spawn_scene(env, ids, *args, motion=env._motion_spawn, **kwargs)
 
 
 @torch.no_grad()

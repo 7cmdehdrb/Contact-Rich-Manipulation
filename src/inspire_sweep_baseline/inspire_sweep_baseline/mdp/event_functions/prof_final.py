@@ -106,6 +106,8 @@ def reset_goal_spawn_scene(env, env_ids, ik_params, spawn_radius=None, edge_clea
             # Recheck actual written poses: world/local rounding can change a
             # visibility threshold decision made by the sampler. Keep good rows.
             retry_ids = error.env_ids
+            if hasattr(env, '_motion_spawn'):
+                env._motion_spawn.record_retry(retry_ids, torch.ones_like(retry_ids, dtype=torch.bool))
             visibility_retries += len(retry_ids)
             retry_rounds += 1
             if retry_rounds % 32 == 0:

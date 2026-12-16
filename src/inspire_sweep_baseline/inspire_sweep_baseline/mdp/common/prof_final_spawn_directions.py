@@ -62,3 +62,103 @@ class LateralStartRequests:
         self.limits[retained] = 0.
         outside[retained] = False
         return pending[~retry]
+
+
+DIRECTIONS = ('Right', 'Left', 'Pull', 'Push')
+RIGHT, LEFT, PULL, PUSH = range(4)
+
+
+def motion_direction(target, goal, half_angle=15.):
+    from .prof_final_goal_spawn_layout import is_pull_direction
+
+    delta = goal[..., :2]-target[..., :2]
+    return torch.where(negative_x_goal(target, goal), PUSH,
+        torch.where(is_pull_direction(delta, half_angle), PULL, (delta[..., 1] < 0).long()))
+
+
+def motion_candidates(center, direction, rng, params, count):
+    """Uniform envelope by XY area. Rejection after FK clips it to the actual hand."""
+    x0, x1 = params['initial_x_bounds']
+    x0, x1 = x0+.001, min(x1, .2)-.001
+    a, b = params['outside_x_bounds']
+    a, b = a+.001, b-.001
+    y0, y1 = params['front_y_bounds']
+    y0, y1 = y0+.001, y1-.001
+    near, far = params['lateral_offset']
+    interior, exterior = (x1-x0)*(y1-y0), (b-a)*2*(far-near)
+    u, v, w = torch.rand((3, len(center), count), device=center.device, generator=rng).unbind()
+    outside = (w < exterior/(interior+exterior)) & (direction[:, None] != PUSH)
+    lateral = torch.where(v < .5, -near-(.5-v)*2*(far-near), near+(v-.5)*2*(far-near))
+    x = torch.where(outside, a+u*(b-a), x0+u*(x1-x0))
+    y = torch.where(outside, center[:, 1:2]+lateral, y0+v*(y1-y0))
+    return torch.stack((x, y), -1), outside
+
+
+def motion_coefficients(lateral, pull, push):
+    """Clip each endpoint before interpolation. The last Y endpoint uses A directly."""
+    initial = ((0., 0., 0.), (.005, 0., 0.), (.010, 0., 0.), (.020, 0., 0.))
+    y_knots = initial + tuple((0., f, .020) for f in (.15, .30, .50, .75, 1.)) + (
+        (.020, 1., .020), (.060, 1., .020), (0., 0., 0.))
+    x_knots = initial + tuple((0., f, .020) for f in (.15, .25, .40, .55, .70, .80, .90, 1.))
+    def row(phase, knots):
+        i = min(int(phase), len(knots)-2)
+        return (*knots[i], *knots[i+1], phase-i, i == len(knots)-2)
+    return (row(lateral, y_knots), row(lateral, y_knots), row(pull, y_knots), row(push, x_knots))
+
+
+def motion_boundary(eef, low, high, center, half, direction, palm_dot, outside, params, coefficients):
+    """Test the actual full hand in shelf coordinates. Keep the middle strip traversable."""
+    push = direction == PUSH
+    sign = torch.where(direction == RIGHT, 1., -1.)
+    hand = (low[:, :2]+high[:, :2])*.5
+    extent = (high[:, :2]-low[:, :2])*.5 + half[:, :2]
+    gap = (hand-center[:, :2]).abs()-extent
+    radius = extent[:, 1]+.003
+    b = torch.where(push, center[:, 0]-eef[:, 0], sign*(hand[:, 1]-center[:, 1])+radius)
+    y0, y1 = params['front_y_bounds']
+    room = torch.where(outside, params['lateral_offset'][1],
+                       torch.where(sign > 0, y1-.001, -y0-.001)-sign*center[:, 1])
+    maximum = torch.where(push, center[:, 0]-(params['initial_x_bounds'][0]+.001),
+                          radius+sign*(hand[:, 1]-eef[:, 1])+room).clamp_min(0.)
+    width = torch.where(push, maximum, 2*radius)
+    a, f, floor, z, g, floor2, fraction, final = coefficients[direction].unbind(-1)
+    left = torch.maximum(floor, a+f*width).minimum(maximum)
+    right = torch.maximum(floor2, z+g*width).minimum(maximum)
+    right = torch.where(final.bool(), maximum, right)
+    limit = torch.lerp(left, right, fraction)
+    middle = ~push & (b > 0.) & (b < width)
+    region = (b > 0.).long() + ((b > 0.) & ~middle).long()
+    clearance = torch.where(push, (gap[:, 0] >= .003) | (gap[:, 1] >= .010),
+                            ~middle | (gap[:, 0] >= .010))
+    palm_ok = (direction != PULL) | middle | torch.where(b <= 0., palm_dot > 0., palm_dot < 0.)
+    valid = (b <= limit) & clearance & palm_ok & ~(push & outside)
+    return valid, region, b, width, limit
+
+
+class MotionSpawn:
+    """Small device-side counters and immutable initial tags for each live episode."""
+
+    proposal_fields = ('candidate_base', 'candidate_middle', 'candidate_opposite',
+                       'ik_rejected', 'route_rejected', 'boundary_rejected', 'retry', 'occluded')
+
+    def __init__(self, count, device):
+        self.direction = torch.zeros(count, device=device, dtype=torch.long)
+        self.region = torch.zeros_like(self.direction)
+        self.geometry = torch.zeros((count, 4), device=device)  # b, W or A, L, palm dot
+        self.proposals = torch.zeros((4, len(self.proposal_fields)), device=device, dtype=torch.long)
+        self.phase = None
+
+    def configure(self, env):
+        phase = (env.lateral_spawn_phase, env.pull_spawn_phase, env.push_spawn_phase)
+        if phase != self.phase:
+            self.coefficients = self.geometry.new_tensor(motion_coefficients(*phase))
+            self.phase = phase
+
+    def record_candidates(self, direction, region, ik, route, boundary):
+        flags = torch.stack((region == 0, region == 1, region == 2,
+                             ~ik, ik & ~route, ik & route & ~boundary), -1)
+        self.proposals[:, :6].index_add_(0, direction, flags.long())
+
+    def record_retry(self, ids, occluded):
+        self.proposals[:, 6:].index_add_(0, self.direction[ids],
+            torch.stack((torch.ones_like(ids), occluded.long()), -1))

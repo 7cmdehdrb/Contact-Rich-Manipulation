@@ -14,6 +14,11 @@ class AfterFinalFinalV0PPORunnerCfg(ProfFinalGoalSpawnV7PPORunnerCfg):
 
 
 @configclass
+class AfterFinalFinalV0HighFreqPPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v0_high_freq'
+
+
+@configclass
 class AfterFinalFinalV0AllPPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_final_v0_all'
 
@@ -21,3 +26,8 @@ class AfterFinalFinalV0AllPPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
 @configclass
 class AfterFinalFinalV0StablizedPPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_final_v0_stablized'
+
+
+@configclass
+class AfterFinalFinalV1PPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v1'
