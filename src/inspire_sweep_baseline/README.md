@@ -1,5 +1,7 @@
 # Inspire Sweep Baseline
 
+**Inspire-Sweep-After-Final-Final-v1-Stablized**는 일반 v1의 물체와 Inspire 핸드에 접촉 실험 `g1_03`의 설정을 적용한다. [설정과 실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V1.md#stablized-파생-환경)
+
 **Inspire-Sweep-After-Final-Final-v0-Stablized**는 일반 v0에 소형 박스 실험의 `final_ex0` 접촉 설정을 적용한다. [설정과 실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V0.md#stablized-파생-환경)
 
 **Inspire-Sweep-After-Final-Final-v0-All**은 일반 v0의 좌우 밀기에서 목표와 같은 쪽의 손 시작 확률을 0%에서 30%로 늘린다. [실행과 배치 조건](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V0.md#all-파생-환경)

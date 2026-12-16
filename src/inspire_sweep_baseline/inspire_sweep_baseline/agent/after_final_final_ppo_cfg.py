@@ -31,3 +31,8 @@ class AfterFinalFinalV0StablizedPPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
 @configclass
 class AfterFinalFinalV1PPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_final_v1'
+
+
+@configclass
+class AfterFinalFinalV1StablizedPPORunnerCfg(AfterFinalFinalV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v1_stablized'

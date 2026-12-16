@@ -82,6 +82,33 @@ class RevisionRobotSpawnerCfg(RigidObjectSpawnerCfg):
     friction_defaults: sim.RigidBodyMaterialCfg = sim.RigidBodyMaterialCfg()
 
 
+@clone
+def spawn_tuned_revision_robot(prim_path, cfg, translation=None, orientation=None, **kwargs):
+    """Apply hand overrides after assembly and before cloning, leaving arm and wrist bodies alone."""
+    robot = spawn_revision_robot.__wrapped__(
+        prim_path, cfg, translation=translation, orientation=orientation, **kwargs,
+    )
+    for name in HAND_CONTACT_BODY_NAMES:
+        path = f"{prim_path}/{name}"
+        sim.modify_rigid_body_properties(path, cfg.hand_rigid_props)
+        sim.modify_collision_properties(path, cfg.hand_collision_props)
+    return robot
+
+
+@configclass
+class TunedRevisionRobotSpawnerCfg(RevisionRobotSpawnerCfg):
+    func: Callable = spawn_tuned_revision_robot
+    hand_rigid_props: sim.RigidBodyPropertiesCfg = sim.RigidBodyPropertiesCfg(
+        solver_position_iteration_count=16, solver_velocity_iteration_count=1,
+        max_linear_velocity=1000., max_angular_velocity=120., max_depenetration_velocity=3.,
+        linear_damping=.25, angular_damping=.05, enable_gyroscopic_forces=False,
+        sleep_threshold=0., stabilization_threshold=1.e-5,
+    )
+    hand_collision_props: sim.CollisionPropertiesCfg = sim.CollisionPropertiesCfg(
+        contact_offset=.005, rest_offset=0.,
+    )
+
+
 @configclass
 class RevisionShelfSpawnerCfg(sim.UsdFileCfg):
     func: Callable = spawn_revision_shelf

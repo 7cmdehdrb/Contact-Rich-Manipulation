@@ -4,6 +4,7 @@ import math
 from isaaclab.envs import ManagerBasedRLEnvCfg, ViewerCfg
 from isaaclab.utils import configclass
 
+from ..assets.revision_spawners import TunedRevisionRobotSpawnerCfg
 from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
@@ -166,3 +167,48 @@ class AfterFinalFinalV1EnvCfg(AfterFinalFinalV0EnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.events.object_spawn.params.update(scene_sampler=sample_motion_spawn_scene, retry_occluded_target=True)
+
+
+@configclass
+class AfterFinalFinalV1StablizedEnvCfg(AfterFinalFinalV1EnvCfg):
+    """Use the nine-body contact-box g1_03 settings with the articulated Inspire hand."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        # v1 already uses TGS, 10 ms, CCD off and scene stabilization off.
+        ph = self.sim.physx
+        ph.min_position_iteration_count = ph.max_position_iteration_count = 16
+        ph.min_velocity_iteration_count = ph.max_velocity_iteration_count = 0
+        ph.enable_external_forces_every_iteration = True
+        ph.friction_correlation_distance = .004
+        ph.friction_offset_threshold = .020
+        ph.bounce_threshold_velocity = .5
+
+        # The recorded Tuned run needed the full found/lost buffer to avoid missed contacts.
+        ph.gpu_max_rigid_contact_count = 2**21
+        ph.gpu_max_rigid_patch_count = 2**17
+        ph.gpu_found_lost_pairs_capacity = 2**21
+        ph.gpu_found_lost_aggregate_pairs_capacity = 2**20
+        ph.gpu_total_aggregate_pairs_capacity = 2**16
+        ph.gpu_collision_stack_size = ph.gpu_heap_capacity = 2**25
+        ph.gpu_temp_buffer_capacity = 2**23
+
+        robot = self.scene.robot
+        robot.spawn = TunedRevisionRobotSpawnerCfg(
+            **{key: value for key, value in vars(robot.spawn).items() if key != 'func'}
+        )
+        body = robot.spawn.hand_rigid_props
+        collision = robot.spawn.hand_collision_props
+        # Iterations and sleep are articulation-wide. The scene caps velocity iterations at zero.
+        root = robot.spawn.articulation_props
+        root.solver_position_iteration_count = body.solver_position_iteration_count
+        root.solver_velocity_iteration_count = body.solver_velocity_iteration_count
+        root.sleep_threshold = body.sleep_threshold
+        root.stabilization_threshold = body.stabilization_threshold
+        for asset in self.scene.object_collection.rigid_objects.values():
+            # Retain v1 gravity management for inactive slots and all other spawn flags.
+            asset.spawn.rigid_props = asset.spawn.rigid_props.replace(
+                **{key: value for key, value in body.to_dict().items() if value is not None}
+            )
+            asset.spawn.collision_props.contact_offset = collision.contact_offset
+            asset.spawn.collision_props.rest_offset = collision.rest_offset
