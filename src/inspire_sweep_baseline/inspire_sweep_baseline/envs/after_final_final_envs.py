@@ -4,7 +4,7 @@ import math
 from isaaclab.envs import ManagerBasedRLEnvCfg, ViewerCfg
 from isaaclab.utils import configclass
 
-from ..assets.revision_spawners import TunedRevisionRobotSpawnerCfg
+from ..assets.revision_spawners import TunedRevisionRobotSpawnerCfg, spawn_v1_objects
 from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
@@ -167,6 +167,17 @@ class AfterFinalFinalV1EnvCfg(AfterFinalFinalV0EnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.events.object_spawn.params.update(scene_sampler=sample_motion_spawn_scene, retry_occluded_target=True)
+
+
+@configclass
+class AfterFinalFinalV1ObjectEnvCfg(AfterFinalFinalV1EnvCfg):
+    """Extend both roles to ten shapes without changing the 17 physical slots."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        for obj in self.scene.object_collection.rigid_objects.values():
+            obj.spawn.func = spawn_v1_objects
+            obj.spawn.kind_override = None
 
 
 @configclass

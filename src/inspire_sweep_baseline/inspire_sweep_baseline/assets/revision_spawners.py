@@ -1,6 +1,6 @@
-"""Revision assets: eight shared geometries and one physical body per slot.
+"""Revision assets: shared geometries and one physical body per slot.
 
-Only the immutable geometry is shared. Each environment owns ten editable rigid
+Only the immutable geometry is shared. Each environment owns editable rigid
 roots with independently sampled shape and uniform scale. Shape/scale stay fixed
 after PhysX cooking; reset changes their poses and active obstacle membership.
 """
@@ -35,6 +35,7 @@ REVISION_OBJECT_KINDS = (
     "005_tomato_soup_can", "002_master_chef_can",
 )
 REVISION_OBJECT_NAMES = ("mass_cylinder", *(f"obstacle_{i}" for i in range(9)))
+V1_OBJECT_KINDS = REVISION_OBJECT_KINDS + ("tumbler", "oval_bottle")
 _prototype_cache = None
 
 
@@ -126,7 +127,7 @@ def _spawn_prototype(path, kind, cfg):
             activate_contact_sensors=True,
         )
         root = spawn_mass_cylinder.__wrapped__(path, cylinder_cfg)
-    elif kind in ("cube", "mug", "bottle"):
+    elif kind in ("cube", "mug", "bottle", "tumbler", "oval_bottle"):
         root = sim.create_prim(path, "Xform")
         UsdGeom.Xform.Define(stage, path + "/Geometry")
         for index, (points, counts, indices) in enumerate(shelf_object_meshes(kind, (.06, .08, .10))):
@@ -136,7 +137,12 @@ def _spawn_prototype(path, kind, cfg):
             mesh.CreateFaceVertexCountsAttr(counts)
             mesh.CreateFaceVertexIndicesAttr(indices)
             mesh.CreateSubdivisionSchemeAttr("none")
-            mesh.CreateDisplayColorAttr([Gf.Vec3f(.3, .65, .75)])
+            color = (.3, .65, .75)
+            if kind == "tumbler":
+                color = (.014, .235, .30)
+            elif kind == "oval_bottle":
+                color = (.84, .185, .054) if index == 0 else (.008, .04, .065)
+            mesh.CreateDisplayColorAttr([Gf.Vec3f(*color)])
             UsdPhysics.CollisionAPI.Apply(mesh.GetPrim())
             UsdPhysics.MeshCollisionAPI.Apply(mesh.GetPrim()).CreateApproximationAttr("convexHull")
             sim.modify_collision_properties(mesh_path, cfg.collision_props)
@@ -158,11 +164,13 @@ def _spawn_prototype(path, kind, cfg):
     return root
 
 
-def _prototypes(stage, cfg):
+def _prototypes(stage, cfg, kinds=REVISION_OBJECT_KINDS):
     """Keep reusable USD layers off-stage: prototypes add no physical bodies."""
     global _prototype_cache
     stage_id = stage.GetRootLayer().identifier
     if _prototype_cache is not None and _prototype_cache["stage_id"] == stage_id:
+        if _prototype_cache["kinds"] != kinds:
+            raise ValueError("All Revision object slots on a stage must use the same shape roster")
         return _prototype_cache
     full_layer = Sdf.Layer.CreateAnonymous("revision_geometry.usda")
     root_layer = Sdf.Layer.CreateAnonymous("revision_roots.usda")
@@ -170,7 +178,7 @@ def _prototypes(stage, cfg):
     source_root = "/World/RevisionObjectTemplates"
     sim.create_prim(source_root, "Scope")
     try:
-        for index, kind in enumerate(REVISION_OBJECT_KINDS):
+        for index, kind in enumerate(kinds):
             path = f"{source_root}/Shape_{index}"
             prim = _spawn_prototype(path, kind, cfg)
             box = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"]).ComputeUntransformedBound(prim).ComputeAlignedRange()
@@ -197,7 +205,7 @@ def _prototypes(stage, cfg):
     # Roots are mutable. Geometry/collider descendants are external instances,
     # allowing USD and PhysX to share geometry while each root has its own scale.
     roots_stage = Usd.Stage.Open(root_layer)
-    for index in range(len(REVISION_OBJECT_KINDS)):
+    for index in range(len(kinds)):
         root = roots_stage.GetPrimAtPath(f"/Shape_{index}")
         for child in tuple(root.GetChildren()):
             child_path, type_name = child.GetPath(), child.GetTypeName()
@@ -207,12 +215,18 @@ def _prototypes(stage, cfg):
             shared.SetInstanceable(True)
     _prototype_cache = {
         "stage_id": stage_id, "geometry": full_layer, "roots": root_layer,
-        "bounds": np.asarray(bounds), "metadata": {},
+        "bounds": np.asarray(bounds), "metadata": {}, "kinds": kinds,
     }
     return _prototype_cache
 
 
-def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, **kwargs):
+def spawn_v1_objects(prim_path, cfg, translation=None, orientation=None, **kwargs):
+    """Use the expanded roster only for After-Final-Final-v1-Object."""
+    return spawn_revision_objects(prim_path, cfg, translation, orientation, kinds=V1_OBJECT_KINDS, **kwargs)
+
+
+def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, *,
+                           kinds=REVISION_OBJECT_KINDS, **kwargs):
     """Spawn one independent, uniformly scaled random shape at each matched path."""
     import carb
 
@@ -226,13 +240,18 @@ def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, *
                else sim.find_matching_prim_paths(parent_expr))
     if not parents:
         raise RuntimeError(f"No environment prims match {parent_expr}")
-    prototypes = _prototypes(stage, cfg)
+    prototypes = _prototypes(stage, cfg, kinds)
     paths = [f"{parent}/{name}" for parent in parents]
-    choices = [random.randrange(len(REVISION_OBJECT_KINDS)) for _ in paths]
+    choices = [random.randrange(len(kinds)) for _ in paths]
     # Consume the same draws before overriding so target-only experiments do
     # not shift the scale or obstacle random streams.
     if cfg.kind_override is not None:
-        choices = [REVISION_OBJECT_KINDS.index(cfg.kind_override)] * len(paths)
+        choices = [kinds.index(cfg.kind_override)] * len(paths)
+    elif kinds == V1_OBJECT_KINDS and name.startswith("obstacle_"):
+        # All ten kinds once, six twice. Rotate duplicates across numeric env IDs
+        # so no shape is preferred by the existing uniform slot sampler.
+        slot = int(name.removeprefix("obstacle_"))
+        choices = [(int(parent.rsplit("/env_", 1)[1]) + slot) % len(kinds) for parent in parents]
     scales = [random.uniform(*cfg.scale_range) for _ in paths]
     group_count = getattr(cfg, 'reset_scale_groups', None)
     if group_count is not None:

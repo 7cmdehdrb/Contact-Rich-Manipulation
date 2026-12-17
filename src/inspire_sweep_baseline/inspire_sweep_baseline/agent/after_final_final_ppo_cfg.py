@@ -34,5 +34,10 @@ class AfterFinalFinalV1PPORunnerCfg(AfterFinalFinalV0PPORunnerCfg):
 
 
 @configclass
+class AfterFinalFinalV1ObjectPPORunnerCfg(AfterFinalFinalV1PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v1_object'
+
+
+@configclass
 class AfterFinalFinalV1StablizedPPORunnerCfg(AfterFinalFinalV1PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_final_v1_stablized'

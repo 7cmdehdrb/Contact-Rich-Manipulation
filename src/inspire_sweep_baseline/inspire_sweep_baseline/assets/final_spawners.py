@@ -15,6 +15,34 @@ from .contact_sweep_clutter_fusion_holding_osc_object_random_geometry import fla
 from .realistic_materials import bind_role_materials, material_defaults
 
 
+# V1-Object sections (height, X diameter, Y diameter) in mm, bottom to top.
+_TUMBLER = (
+    (0, 38, 38), (1.2, 40, 40), (8, 42, 42), (11, 42.75, 42.75),
+    (79, 59.75, 59.75), (82, 60.5, 60.5), (105, 66.25, 66.25),
+    (108, 67, 67), (110, 68, 68), (114, 68, 68), (119, 67, 67), (120, 65, 65),
+)
+_OVAL_BOTTLE = (
+    (0, 56, 26), (1.8, 60, 28), (5, 62, 29), (12, 64, 30), (38, 70, 34),
+    (72, 74, 38), (85, 74, 38), (90, 73, 37.5), (94, 71, 36), (98, 66, 34),
+    (101, 56, 30), (103, 44, 25), (104, 32, 22), (105, 32, 22),
+    (118, 32, 22), (120, 29, 20),
+)
+
+
+def _elliptical_mesh(sections):
+    """Loft closed, outward-facing rings in metres about the local Z axis."""
+    n = 96
+    ring = [(math.cos(math.tau*i/n), math.sin(math.tau*i/n)) for i in range(n)]
+    points = [(x*dx/2000, y*dy/2000, z/1000) for z, dx, dy in sections for x, y in ring]
+    top = len(points) - n
+    faces = [list(reversed(range(n))), list(range(top, top+n))]
+    for start in range(0, top, n):
+        for i in range(n):
+            a, b = start+i, start+(i+1) % n
+            faces.extend(((a, b, b+n), (a, b+n, a+n)))
+    return points, [len(f) for f in faces], [index for f in faces for index in f]
+
+
 def shelf_object_meshes(kind, cube_size=(0.08, 0.08, 0.08)):
     """Return closed convex pieces in metres, all supported at z=0."""
     pieces = []
@@ -29,7 +57,13 @@ def shelf_object_meshes(kind, cube_size=(0.08, 0.08, 0.08)):
         pieces.append(([(x * (ratio if z else 1), y * (ratio if z else 1), z + bottom)
                         for x, y, z in points], counts, indices))
 
-    if kind == 'cube':
+    if kind == 'tumbler':
+        pieces.append(_elliptical_mesh(_TUMBLER))
+    elif kind == 'oval_bottle':
+        # Keep the cap separate so the convex body ends at the shoulder.
+        pieces.append(_elliptical_mesh(_OVAL_BOTTLE[:13]))
+        pieces.append(_elliptical_mesh(_OVAL_BOTTLE[12:]))
+    elif kind == 'cube':
         if len(cube_size) != 3 or not all(math.isfinite(v) and v > 0 for v in cube_size):
             raise ValueError('cube_size must contain three positive finite dimensions')
         box(cube_size, (0, 0, 0))

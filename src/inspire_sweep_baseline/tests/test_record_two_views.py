@@ -66,6 +66,20 @@ def test_unsupported_spawner_fails_instead_of_silently_ignoring_target(recorder)
     assert recorder.configure_recording(NS(scene=NS()), 'native') == {}
 
 
+@pytest.mark.parametrize('kind', ['tumbler', 'oval_bottle'])
+def test_extra_shapes_require_object_variant(recorder, kind):
+    cfg = config()
+    args = recorder.build_parser().parse_args(['--checkpoint', 'model.pt', '--target-kind', kind])
+    with pytest.raises(ValueError, match='Final-Final-v1-Object'):
+        recorder.configure_recording(cfg, args.target_kind)
+    target = cfg.scene.object_collection.rigid_objects['mass_cylinder'].spawn
+    assert target.kind_override == 'cylinder'
+    target.func = NS(__name__='spawn_v1_objects')
+    recorder.configure_recording(cfg, args.target_kind)
+    assert target.kind_override == kind
+    assert cfg.scene.object_collection.rigid_objects['obstacle_0'].spawn.kind_override == 'mug'
+
+
 def test_camera_pair_preserves_existing_intrinsics_and_poses(recorder):
     scripts = Path(recorder.__file__).parent
     def dictionaries(path):
@@ -87,3 +101,6 @@ def test_shape_names_match_the_actual_spawner(recorder):
     roster = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
                   and any(isinstance(t, ast.Name) and t.id == 'REVISION_OBJECT_KINDS' for t in n.targets))
     assert recorder.TARGET_KINDS == roster
+    extra = next(ast.literal_eval(n.value.right) for n in tree.body if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == 'V1_OBJECT_KINDS' for t in n.targets))
+    assert recorder.V1_OBJECT_KINDS == roster + extra

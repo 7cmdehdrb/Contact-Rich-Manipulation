@@ -1,5 +1,7 @@
 # Inspire Sweep Baseline
 
+**Final-Final-v1-Object**는 일반 v1을 상속한다. 좁은 굽 텀블러와 납작한 타원형 병을 타겟과 장애물에 추가하고 기존 17슬롯을 유지한다. [실행 및 물체 구성](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V1.md#object-파생-환경)
+
 **Inspire-Sweep-After-Final-Final-v1-Stablized**는 일반 v1의 물체와 Inspire 핸드에 접촉 실험 `g1_03`의 설정을 적용한다. [설정과 실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V1.md#stablized-파생-환경)
 
 **Inspire-Sweep-After-Final-Final-v0-Stablized**는 일반 v0에 소형 박스 실험의 `final_ex0` 접촉 설정을 적용한다. [설정과 실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V0.md#stablized-파생-환경)

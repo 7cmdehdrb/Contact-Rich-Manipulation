@@ -665,17 +665,25 @@ def test_real_generator_returns_safe_layout_or_reduced_population(geometry,count
         assert gray<=counts[0] and white<=counts[1]
 
 
-@pytest.mark.parametrize('kind,parts', [('cube',1),('mug',20),('bottle',4)])
+@pytest.mark.parametrize('kind,parts', [('cube',1),('mug',20),('bottle',4),('tumbler',1),('oval_bottle',2)])
 def test_new_shapes_have_closed_convex_pieces_and_flat_bottom(kind,parts):
     from collections import Counter
     mesh=runpy.run_path(str(MODULE_ROOT/'assets/contact_sweep_clutter_fusion_holding_osc_object_random_geometry.py'))['flat_collision_mesh']
     tree=ast.parse((MODULE_ROOT/'assets/final_spawners.py').read_text())
-    tree.body=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name=='shelf_object_meshes']
+    tree.body=[node for node in tree.body
+               if (isinstance(node, ast.FunctionDef) and node.name in ('shelf_object_meshes', '_elliptical_mesh'))
+               or (isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+                   and node.targets[0].id in ('_TUMBLER', '_OVAL_BOTTLE'))]
     ns={'math':math,'flat_collision_mesh':mesh}
     exec(compile(tree,'mesh','exec'),ns)
     pieces=ns['shelf_object_meshes'](kind)
     assert len(pieces)==parts
     assert min(p[2] for points,_,_ in pieces for p in points)==0
+    if kind in ('tumbler', 'oval_bottle'):
+        size, base = ((68, 68, 120), (38, 38)) if kind == 'tumbler' else ((74, 38, 120), (56, 26))
+        mm = np.concatenate([part[0] for part in pieces]) * 1000
+        np.testing.assert_allclose(np.ptp(mm, axis=0), size)
+        np.testing.assert_allclose(np.ptp(mm[mm[:, 2] == 0, :2], axis=0), base)
     for points,counts,indices in pieces:
         offset=0;edges=Counter();volume=0.
         points=np.asarray(points)
