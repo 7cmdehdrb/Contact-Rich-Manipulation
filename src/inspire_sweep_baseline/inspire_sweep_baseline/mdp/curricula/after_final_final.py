@@ -48,3 +48,18 @@ def motion_curriculum():
     for name, start in (('lateral_spawn_phase', 5000), ('pull_spawn_phase', 6000), ('push_spawn_phase', 7000)):
         terms[name] = CurriculumTermCfg(func=motion_spawn_schedule, params={'name': name, 'start': start})
     return terms
+
+
+def v3_curriculum():
+    """Keep v1 hand timing through 21k. Only layout clearance changes afterwards."""
+    terms = motion_curriculum()
+    for name in ('action_rate_weight', 'obstacle_contact_weight', 'obstacle_displacement_weight'):
+        del terms[name]
+    for name in ('lateral_spawn_phase', 'pull_spawn_phase', 'push_spawn_phase'):
+        terms[name].params['stop'] = 21_000
+    terms['forbidden_radius_scale'].params.update(
+        points=((0, 2.), (5_000, 2.), (9_000, 1.75), (13_000, 1.50),
+                (17_000, 1.35), (23_000, 1.35), (27_000, 1.20), (31_000, 1.)),
+        interval=1,
+    )
+    return terms

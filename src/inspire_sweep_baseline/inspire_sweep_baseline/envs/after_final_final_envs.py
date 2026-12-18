@@ -9,10 +9,13 @@ from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
 from ..mdp.common.prof_final_revision_spawn import sample_all_spawn_scene, sample_motion_spawn_scene
-from ..mdp.curricula.after_final_final import after_final_final_curriculum, lateral_spawn_curriculum, motion_curriculum
+from ..mdp.curricula.after_final_final import (
+    after_final_final_curriculum, lateral_spawn_curriculum, motion_curriculum, v3_curriculum,
+)
 from ..mdp.events.prof_final_goal_spawn import ProfFinalGoalSpawnV7EventsCfg
 from ..mdp.observations.prof_final import ProfFinalObservationsCfg
 from ..mdp.rewards.after_final_final import AfterFinalFinalV0RewardsCfg
+from ..mdp.termination_functions.prof_revision import profile_object_fall_or_tilt
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
 from .prof_final_goal_spawn_envs import ProfFinalGoalSpawnV7EnvCfg
 
@@ -178,6 +181,20 @@ class AfterFinalFinalV1ObjectEnvCfg(AfterFinalFinalV1EnvCfg):
         for obj in self.scene.object_collection.rigid_objects.values():
             obj.spawn.func = spawn_v1_objects
             obj.spawn.kind_override = None
+
+
+@configclass
+class AfterFinalFinalV3EnvCfg(AfterFinalFinalV1ObjectEnvCfg):
+    """Ten shapes, fixed penalties and a capped hand-start curriculum."""
+
+    curriculum: dict = v3_curriculum()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.action_rate.weight = -.03
+        self.rewards.obstacle_contact.weight = -.12
+        self.rewards.obstacle_displacement.weight = -1.5
+        self.terminations.object_fall_or_tilt.func = profile_object_fall_or_tilt
 
 
 @configclass

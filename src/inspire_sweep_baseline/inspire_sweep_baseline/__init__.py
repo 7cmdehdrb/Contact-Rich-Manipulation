@@ -2049,6 +2049,16 @@ for _object_id in ('Final-Final-v1-Object', 'Inspire-Sweep-After-Final-Final-v1-
     )
 
 gym.register(
+    id='Inspire-Sweep-After-Final-Final-v3',
+    entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV1Env',
+    disable_env_checker=True,
+    kwargs={
+        'env_cfg_entry_point': 'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV3EnvCfg',
+        'rsl_rl_cfg_entry_point': 'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV3PPORunnerCfg',
+    },
+)
+
+gym.register(
     id='Inspire-Sweep-After-Final-Final-v1-Stablized',
     entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV1Env',
     disable_env_checker=True,

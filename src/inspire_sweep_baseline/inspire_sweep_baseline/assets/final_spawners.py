@@ -16,6 +16,7 @@ from .realistic_materials import bind_role_materials, material_defaults
 
 
 # V1-Object sections (height, X diameter, Y diameter) in mm, bottom to top.
+PROFILE_RING_SIDES = 96
 _TUMBLER = (
     (0, 38, 38), (1.2, 40, 40), (8, 42, 42), (11, 42.75, 42.75),
     (79, 59.75, 59.75), (82, 60.5, 60.5), (105, 66.25, 66.25),
@@ -31,7 +32,7 @@ _OVAL_BOTTLE = (
 
 def _elliptical_mesh(sections):
     """Loft closed, outward-facing rings in metres about the local Z axis."""
-    n = 96
+    n = PROFILE_RING_SIDES
     ring = [(math.cos(math.tau*i/n), math.sin(math.tau*i/n)) for i in range(n)]
     points = [(x*dx/2000, y*dy/2000, z/1000) for z, dx, dy in sections for x, y in ring]
     top = len(points) - n

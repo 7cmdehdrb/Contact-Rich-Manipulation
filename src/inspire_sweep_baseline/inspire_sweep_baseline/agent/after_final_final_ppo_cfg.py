@@ -41,3 +41,12 @@ class AfterFinalFinalV1ObjectPPORunnerCfg(AfterFinalFinalV1PPORunnerCfg):
 @configclass
 class AfterFinalFinalV1StablizedPPORunnerCfg(AfterFinalFinalV1PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_final_v1_stablized'
+
+
+@configclass
+class AfterFinalFinalV3PPORunnerCfg(AfterFinalFinalV1ObjectPPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v3'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.algorithm.gamma = .98

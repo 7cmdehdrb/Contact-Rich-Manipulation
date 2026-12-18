@@ -43,7 +43,8 @@ def spawn_phase(iteration, start):
     return float(len(SPAWN_KNOTS)-1)
 
 
-def motion_spawn_schedule(env, env_ids, name, start):
-    phase = spawn_phase(env.learning_iteration, start)
+def motion_spawn_schedule(env, env_ids, name, start, stop=None):
+    iteration = env.learning_iteration
+    phase = spawn_phase(iteration if stop is None else min(iteration, stop), start)
     setattr(env, name, phase)
     return phase

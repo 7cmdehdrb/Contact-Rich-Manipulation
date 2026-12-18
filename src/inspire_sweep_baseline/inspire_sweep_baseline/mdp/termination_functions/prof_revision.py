@@ -1,5 +1,61 @@
 """Timeout success uses the tracked initial visible OBB center, inclusive radius."""
 
+import math
+
+import torch
+
+
+def _profile_slots(env):
+    """The spawner fixes the shape and uniform scale of each physical slot for its lifetime."""
+    from ...assets.final_spawners import _OVAL_BOTTLE, _TUMBLER
+    from ...assets.revision_spawners import V1_OBJECT_KINDS
+
+    slots = []
+    for name, profile in (('tumbler', _TUMBLER), ('oval_bottle', _OVAL_BOTTLE)):
+        rows, cols = (env._revision_object_kinds == V1_OBJECT_KINDS.index(name)).nonzero()
+        scale = env._revision_bounds_t.new_tensor(env._final_object_scales[rows, cols])
+        # Ring centers and radii in metres, including the USD instance scale exactly once.
+        rings = scale.new_tensor(profile) / scale.new_tensor((1000., 2000., 2000.))
+        slots.append((torch.as_tensor(rows, device=env.device), torch.as_tensor(cols, device=env.device),
+                      (scale[:, None, None] * rings).unbind(-1)))
+    return slots
+
+
+def _ring_bottom(up, rings, sides):
+    """Lowest projection of the actual polygon rings onto the shelf normal."""
+    z, rx, ry = rings
+    x, y = rx * up[:, 0:1], ry * up[:, 1:2]
+    # The antipodal vertex closest to the projected normal minimizes each even-sided ring.
+    step = math.tau / sides
+    angle = torch.atan2(y, x)
+    residual = angle - (angle / step).round() * step
+    return (z * up[:, 2:3] - (x.square() + y.square()).sqrt() * residual.cos()).amin(-1)
+
+
+def profile_object_fall_or_tilt(env, bottom_clearance=.01, fail_angle=.9):
+    """Final-Final-v3 uses mesh minima for the two tapered shapes in either role."""
+    from isaaclab.utils.math import quat_apply_inverse, quat_conjugate, quat_mul
+    from ...assets.final_spawners import PROFILE_RING_SIDES
+    from ..common.contact_sweep_clutter import all_object_tilt_angles
+    from ..common.contact_sweep_clutter_fusion import SHELF_SURFACE_HEIGHT
+    from ..common.contact_sweep_clutter_fusion_object_state import active_object_mask
+    from ..common.revision_goal import object_geometry_in_shelf
+
+    root, bottom = object_geometry_in_shelf(env)
+    if not hasattr(env, '_profile_slots'):
+        env._profile_slots = _profile_slots(env)
+    shelf_inv = quat_conjugate(env.scene['shelf'].data.root_quat_w)
+    objects = env.scene['object_collection'].data
+    for rows, cols, rings in env._profile_slots:
+        rotation = quat_mul(shelf_inv[rows], objects.object_quat_w[rows, cols])
+        normal = torch.zeros_like(rotation[:, 1:])
+        normal[:, 2] = 1.
+        up = quat_apply_inverse(rotation, normal)
+        bottom[rows, cols] = root[rows, cols, 2] + _ring_bottom(up, rings, PROFILE_RING_SIDES)
+    failed = (~torch.isfinite(bottom) | (bottom < SHELF_SURFACE_HEIGHT - bottom_clearance)
+              | (all_object_tilt_angles(env) >= fail_angle))
+    return (failed & active_object_mask(env, objects.object_pos_w)).any(dim=-1)
+
 
 def sequence_goal_dwell(env, radius=.03, hold_seconds=3., inclusive=False):
     """Sequence-only uninterrupted XY proximity; strict legacy by default."""
