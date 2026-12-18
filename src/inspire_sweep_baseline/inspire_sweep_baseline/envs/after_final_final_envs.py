@@ -13,7 +13,10 @@ from ..mdp.curricula.after_final_final import (
     after_final_final_curriculum, lateral_spawn_curriculum, motion_curriculum, v3_curriculum,
 )
 from ..mdp.events.prof_final_goal_spawn import ProfFinalGoalSpawnV7EventsCfg
-from ..mdp.observations.prof_final import ProfFinalObservationsCfg
+from ..mdp.observations.prof_final import (
+    ProfFinalObservationsCfg, ProfFinalWoFTObservationsCfg, ProfFinalWoFTTactileObservationsCfg,
+    ProfFinalWoTactileObservationsCfg,
+)
 from ..mdp.rewards.after_final_final import AfterFinalFinalV0RewardsCfg
 from ..mdp.termination_functions.prof_revision import profile_object_fall_or_tilt
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
@@ -195,6 +198,26 @@ class AfterFinalFinalV3EnvCfg(AfterFinalFinalV1ObjectEnvCfg):
         self.rewards.obstacle_contact.weight = -.12
         self.rewards.obstacle_displacement.weight = -1.5
         self.terminations.object_fall_or_tilt.func = profile_object_fall_or_tilt
+
+
+@configclass
+class AfterFinalFinalV3WoFTEnvCfg(AfterFinalFinalV3EnvCfg):
+    observations: ProfFinalWoFTObservationsCfg = ProfFinalWoFTObservationsCfg()
+
+
+@configclass
+class AfterFinalFinalV3WoTactileEnvCfg(AfterFinalFinalV3EnvCfg):
+    observations: ProfFinalWoTactileObservationsCfg = ProfFinalWoTactileObservationsCfg()
+
+
+@configclass
+class AfterFinalFinalV3WoSensorEnvCfg(AfterFinalFinalV3EnvCfg):
+    observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()
+
+
+@configclass
+class AfterFinalFinalV3WoEncoderEnvCfg(AfterFinalFinalV3EnvCfg):
+    """Keep both observation groups intact. The PPO models consume the slots directly."""
 
 
 @configclass

@@ -1,7 +1,7 @@
 """PPO configuration for After-Final-Final."""
 from isaaclab.utils import configclass
 
-from .prof_final_ppo_cfg import ProfFinalGoalSpawnV7PPORunnerCfg
+from .prof_final_ppo_cfg import ProfFinalFlattenModelCfg, ProfFinalGoalSpawnV7PPORunnerCfg
 
 
 @configclass
@@ -50,3 +50,40 @@ class AfterFinalFinalV3PPORunnerCfg(AfterFinalFinalV1ObjectPPORunnerCfg):
     def __post_init__(self):
         super().__post_init__()
         self.algorithm.gamma = .98
+
+
+@configclass
+class AfterFinalFinalV3WoFTPPORunnerCfg(AfterFinalFinalV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v3_wo_ft'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 102
+
+
+@configclass
+class AfterFinalFinalV3WoTactilePPORunnerCfg(AfterFinalFinalV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v3_wo_tactile'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 91
+
+
+@configclass
+class AfterFinalFinalV3WoSensorPPORunnerCfg(AfterFinalFinalV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v3_wo_sensor'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 85
+
+
+@configclass
+class AfterFinalFinalV3WoEncoderPPORunnerCfg(AfterFinalFinalV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v3_wo_encoder'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor = ProfFinalFlattenModelCfg(distribution_cfg=self.actor.distribution_cfg)
+        self.critic = ProfFinalFlattenModelCfg()

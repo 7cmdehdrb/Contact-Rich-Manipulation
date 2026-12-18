@@ -2058,6 +2058,22 @@ gym.register(
     },
 )
 
+for _suffix, _variant in (
+    ('wo_FT', 'WoFT'),
+    ('wo_Tactile', 'WoTactile'),
+    ('wo_Sensor', 'WoSensor'),
+    ('wo_Encoder', 'WoEncoder'),
+):
+    gym.register(
+        id=f'Inspire-Sweep-After-Final-Final-v3-{_suffix}',
+        entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV1Env',
+        disable_env_checker=True,
+        kwargs={
+            'env_cfg_entry_point': f'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV3{_variant}EnvCfg',
+            'rsl_rl_cfg_entry_point': f'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV3{_variant}PPORunnerCfg',
+        },
+    )
+
 gym.register(
     id='Inspire-Sweep-After-Final-Final-v1-Stablized',
     entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV1Env',
