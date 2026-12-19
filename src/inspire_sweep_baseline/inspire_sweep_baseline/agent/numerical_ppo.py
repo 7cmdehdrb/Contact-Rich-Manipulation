@@ -53,6 +53,7 @@ class NumericalPPO(PPO):
         self._snapshot = None
         self.iteration_reader = None
         self.std_projections = 0
+        self.completed_updates = 0
         # MLP output checks run before Normal.update/sample, including PPO's
         # minibatch actor reevaluation, which bypasses act().
         self.optimizer.register_step_pre_hook(self._before_step)
@@ -95,7 +96,7 @@ class NumericalPPO(PPO):
             torch.save(payload, directory / "numerical_failure.pt")
             (directory / "numerical_failure.json").write_text(
                 json.dumps({"reason": reason, "iteration": self.iteration}, indent=2) + "\n", encoding="utf-8")
-        raise NumericalTrainingError(reason + "; unsafe training data/update rejected; no automatic restart")
+        raise NumericalTrainingError(reason + "; unsafe training data/update rejected")
 
     def _check_observations(self, obs):
         self._observations = obs
@@ -208,10 +209,10 @@ class NumericalPPO(PPO):
             for name, value in losses.items():
                 if not math.isfinite(value) or (name == "value" and value > self.max_value_loss):
                     self._fail(f"loss/{name}: {value}")
+            self.completed_updates += 1
             return losses
         except NumericalTrainingError:
-            # Do not resume/retry. Restore only model/optimizer memory so a
-            # caller cannot accidentally save the poisoned update as healthy.
+            # Roll back before propagating. Only opted-in runners can retry.
             super().load(self._snapshot, None, True)
             self.learning_rate = self.optimizer.param_groups[0]["lr"]
             raise

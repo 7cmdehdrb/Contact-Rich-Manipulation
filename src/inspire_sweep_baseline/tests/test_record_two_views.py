@@ -66,6 +66,18 @@ def test_unsupported_spawner_fails_instead_of_silently_ignoring_target(recorder)
     assert recorder.configure_recording(NS(scene=NS()), 'native') == {}
 
 
+@pytest.mark.parametrize('kind', ['tumbler_easy', 'tumbler_medium', 'oval_bottle_easy', 'oval_bottle_medium'])
+def test_v4_recording(recorder, kind):
+    cfg = config()
+    target = cfg.scene.object_collection.rigid_objects['mass_cylinder'].spawn
+    target.func = NS(__name__='spawn_v1_objects')
+    with pytest.raises(ValueError, match='Final-Final-v4'):
+        recorder.configure_recording(cfg, kind)
+    target.func = NS(__name__='spawn_v4_objects')
+    recorder.configure_recording(cfg, kind)
+    assert target.kind_override == kind
+
+
 @pytest.mark.parametrize('kind', ['tumbler', 'oval_bottle'])
 def test_extra_shapes_require_object_variant(recorder, kind):
     cfg = config()

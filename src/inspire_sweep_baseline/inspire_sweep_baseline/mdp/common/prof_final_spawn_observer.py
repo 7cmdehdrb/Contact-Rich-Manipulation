@@ -210,3 +210,11 @@ def observe_goal_spawn_volume_batch(boxes, active, minimum_width=.02, minimum_ra
     """
     return observe_goal_spawn_batch(boxes, active, minimum_width, minimum_ratio,
                                    overflow_by_volume=True)
+
+
+def observe_retryable_volume_batch(boxes, active, minimum_width=.02, minimum_ratio=.20):
+    """Route capacity failures through the same per-row retry as occlusion."""
+    target, obstacles, valid, sources, status = observe_goal_spawn_volume_batch(
+        boxes, active, minimum_width, minimum_ratio)
+    # 2 is valid volume truncation. Never publish a partial source buffer (3).
+    return target, obstacles, valid, sources, torch.where(status == 3, 1, status)

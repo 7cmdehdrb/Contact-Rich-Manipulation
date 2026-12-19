@@ -2403,3 +2403,15 @@ for _suffix, _config, _runner in (
             'rsl_rl_cfg_entry_point': f'inspire_sweep_baseline.agent.prof_final_ppo_cfg:{_runner}',
         },
     )
+
+
+for _suffix, _variant in (('', ''), ('-TiltRate', 'TiltRate')):
+    gym.register(
+        id=f'Inspire-Sweep-After-Final-Final-v4{_suffix}',
+        entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV4Env',
+        disable_env_checker=True,
+        kwargs={
+            'env_cfg_entry_point': f'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV4{_variant}EnvCfg',
+            'rsl_rl_cfg_entry_point': f'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV4{_variant}PPORunnerCfg',
+        },
+    )

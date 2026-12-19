@@ -4,7 +4,7 @@ import math
 from isaaclab.envs import ManagerBasedRLEnvCfg, ViewerCfg
 from isaaclab.utils import configclass
 
-from ..assets.revision_spawners import TunedRevisionRobotSpawnerCfg, spawn_v1_objects
+from ..assets.revision_spawners import TunedRevisionRobotSpawnerCfg, spawn_v1_objects, spawn_v4_objects
 from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
@@ -17,7 +17,10 @@ from ..mdp.observations.prof_final import (
     ProfFinalObservationsCfg, ProfFinalWoFTObservationsCfg, ProfFinalWoFTTactileObservationsCfg,
     ProfFinalWoTactileObservationsCfg,
 )
-from ..mdp.rewards.after_final_final import AfterFinalFinalV0RewardsCfg
+from ..mdp.common.prof_final_spawn_observer import observe_retryable_volume_batch
+from ..mdp.rewards.after_final_final import (
+    AfterFinalFinalV0RewardsCfg, AfterFinalFinalV4RewardsCfg, AfterFinalFinalV4TiltRateRewardsCfg,
+)
 from ..mdp.termination_functions.prof_revision import profile_object_fall_or_tilt
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
 from .prof_final_goal_spawn_envs import ProfFinalGoalSpawnV7EnvCfg
@@ -263,3 +266,22 @@ class AfterFinalFinalV1StablizedEnvCfg(AfterFinalFinalV1EnvCfg):
             )
             asset.spawn.collision_props.contact_offset = collision.contact_offset
             asset.spawn.collision_props.rest_offset = collision.rest_offset
+
+
+@configclass
+class AfterFinalFinalV4EnvCfg(AfterFinalFinalV3EnvCfg):
+    """Bottom-based sweep and six target profiles with early tilt feedback."""
+
+    rewards: AfterFinalFinalV4RewardsCfg = AfterFinalFinalV4RewardsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        for obj in self.scene.object_collection.rigid_objects.values():
+            obj.spawn.func = spawn_v4_objects
+        self.events.object_spawn.params.update(
+            scene_observer=observe_retryable_volume_batch, retry_occluded_target=True)
+
+
+@configclass
+class AfterFinalFinalV4TiltRateEnvCfg(AfterFinalFinalV4EnvCfg):
+    rewards: AfterFinalFinalV4TiltRateRewardsCfg = AfterFinalFinalV4TiltRateRewardsCfg()

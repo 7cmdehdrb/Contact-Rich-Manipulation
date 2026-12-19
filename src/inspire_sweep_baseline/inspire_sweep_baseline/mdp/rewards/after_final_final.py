@@ -1,8 +1,10 @@
 """Independent reward composition for mixed-direction training."""
+import math
+
 from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.utils import configclass
 
-from ..reward_functions.after_final_final import direction_reaching, pull_finger_reaching
+from ..reward_functions.after_final_final import direction_reaching, pull_finger_reaching, early_target_tilt, target_tilt_rate
 from ..reward_functions.prof_revision import formation_sweep_progress, precision_sweep_retreat, pull_shelf_failure
 from .prof_final_goal_spawn import ProfFinalGoalSpawnV7RewardsCfg
 
@@ -15,3 +17,15 @@ class AfterFinalFinalV0RewardsCfg(ProfFinalGoalSpawnV7RewardsCfg):
     shelf_failure = RewTerm(func=pull_shelf_failure, weight=-75.)
     reaching = RewTerm(func=direction_reaching, weight=9.8, params={'pull_scale': .5})
     finger_reaching = RewTerm(func=pull_finger_reaching, weight=15.)
+
+
+@configclass
+class AfterFinalFinalV4RewardsCfg(AfterFinalFinalV0RewardsCfg):
+    object_tilt = RewTerm(func=early_target_tilt, weight=-30., params=dict(
+        free_angle=math.radians(5.), fail_angle=.9, early_free=math.radians(3.),
+        early_full=math.radians(15.), fraction=.20))
+
+
+@configclass
+class AfterFinalFinalV4TiltRateRewardsCfg(AfterFinalFinalV4RewardsCfg):
+    target_tilt_rate = RewTerm(func=target_tilt_rate, weight=-3., params=dict(free_rate=1.5, full_rate=3.))

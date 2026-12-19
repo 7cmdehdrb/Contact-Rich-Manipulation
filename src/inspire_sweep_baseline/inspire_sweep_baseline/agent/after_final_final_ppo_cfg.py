@@ -87,3 +87,13 @@ class AfterFinalFinalV3WoEncoderPPORunnerCfg(AfterFinalFinalV3PPORunnerCfg):
         super().__post_init__()
         self.actor = ProfFinalFlattenModelCfg(distribution_cfg=self.actor.distribution_cfg)
         self.critic = ProfFinalFlattenModelCfg()
+
+
+@configclass
+class AfterFinalFinalV4PPORunnerCfg(AfterFinalFinalV3PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v4'
+
+
+@configclass
+class AfterFinalFinalV4TiltRatePPORunnerCfg(AfterFinalFinalV4PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v4_tilt_rate'

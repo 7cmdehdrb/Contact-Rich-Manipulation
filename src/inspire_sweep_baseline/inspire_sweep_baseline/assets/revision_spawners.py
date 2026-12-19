@@ -21,7 +21,7 @@ from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
 
 from ..mdp.common.contact_sweep_clutter_fusion import OBJECT_MASS
 from .contact_sweep_clutter_fusion_holding_osc_object_random_spawners import spawn_prop
-from .final_spawners import shelf_object_meshes
+from .final_spawners import V4_PROFILES, shelf_object_meshes
 from .mass_cylinder import spawn_mass_cylinder
 from .realistic_materials import bind_role_materials, material_defaults
 from .robot import (
@@ -36,6 +36,7 @@ REVISION_OBJECT_KINDS = (
 )
 REVISION_OBJECT_NAMES = ("mass_cylinder", *(f"obstacle_{i}" for i in range(9)))
 V1_OBJECT_KINDS = REVISION_OBJECT_KINDS + ("tumbler", "oval_bottle")
+V4_OBJECT_KINDS = REVISION_OBJECT_KINDS + tuple(V4_PROFILES)
 _prototype_cache = None
 
 
@@ -127,7 +128,7 @@ def _spawn_prototype(path, kind, cfg):
             activate_contact_sensors=True,
         )
         root = spawn_mass_cylinder.__wrapped__(path, cylinder_cfg)
-    elif kind in ("cube", "mug", "bottle", "tumbler", "oval_bottle"):
+    elif kind in ("cube", "mug", "bottle") or kind in V4_PROFILES:
         root = sim.create_prim(path, "Xform")
         UsdGeom.Xform.Define(stage, path + "/Geometry")
         for index, (points, counts, indices) in enumerate(shelf_object_meshes(kind, (.06, .08, .10))):
@@ -138,9 +139,9 @@ def _spawn_prototype(path, kind, cfg):
             mesh.CreateFaceVertexIndicesAttr(indices)
             mesh.CreateSubdivisionSchemeAttr("none")
             color = (.3, .65, .75)
-            if kind == "tumbler":
+            if kind.startswith("tumbler"):
                 color = (.014, .235, .30)
-            elif kind == "oval_bottle":
+            elif kind.startswith("oval_bottle"):
                 color = (.84, .185, .054) if index == 0 else (.008, .04, .065)
             mesh.CreateDisplayColorAttr([Gf.Vec3f(*color)])
             UsdPhysics.CollisionAPI.Apply(mesh.GetPrim())
@@ -220,6 +221,11 @@ def _prototypes(stage, cfg, kinds=REVISION_OBJECT_KINDS):
     return _prototype_cache
 
 
+def spawn_v4_objects(prim_path, cfg, translation=None, orientation=None, **kwargs):
+    """Share 14 prototypes across slots, with new profiles restricted to the target."""
+    return spawn_revision_objects(prim_path, cfg, translation, orientation, kinds=V4_OBJECT_KINDS, **kwargs)
+
+
 def spawn_v1_objects(prim_path, cfg, translation=None, orientation=None, **kwargs):
     """Use the expanded roster only for After-Final-Final-v1-Object."""
     return spawn_revision_objects(prim_path, cfg, translation, orientation, kinds=V1_OBJECT_KINDS, **kwargs)
@@ -241,6 +247,9 @@ def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, *
     if not parents:
         raise RuntimeError(f"No environment prims match {parent_expr}")
     prototypes = _prototypes(stage, cfg, kinds)
+    if kinds == V4_OBJECT_KINDS and name.startswith("obstacle_"):
+        # V1 is a prefix: retain obstacle IDs, rotation and override checks.
+        kinds = V1_OBJECT_KINDS
     paths = [f"{parent}/{name}" for parent in parents]
     choices = [random.randrange(len(kinds)) for _ in paths]
     # Consume the same draws before overriding so target-only experiments do

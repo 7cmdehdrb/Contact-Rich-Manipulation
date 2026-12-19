@@ -21,6 +21,28 @@ def _profile_slots(env):
     return slots
 
 
+def _v4_profile_slots(env):
+    """One packed gather per step. Repeating the last ring preserves the minimum."""
+    import numpy as np
+    from ...assets.final_spawners import V4_PROFILES
+    from ...assets.revision_spawners import V4_OBJECT_KINDS
+
+    kinds = env._revision_object_kinds
+    table = np.zeros((len(V4_OBJECT_KINDS), max(map(len, V4_PROFILES.values())), 3))
+    mask = np.zeros(len(table), dtype=bool)
+    for name, profile in V4_PROFILES.items():
+        index = V4_OBJECT_KINDS.index(name)
+        mask[index] = True
+        table[index, :len(profile)] = profile
+        table[index, len(profile):] = profile[-1]
+    rows, cols = mask[kinds].nonzero()
+    rings = table[kinds[rows, cols]] / (1000., 2000., 2000.)
+    rings *= env._final_object_scales[rows, cols, None, None]
+    device = env.device
+    return [(torch.as_tensor(rows, device=device), torch.as_tensor(cols, device=device),
+             env._revision_bounds_t.new_tensor(rings).unbind(-1))]
+
+
 def _ring_bottom(up, rings, sides):
     """Lowest projection of the actual polygon rings onto the shelf normal."""
     z, rx, ry = rings

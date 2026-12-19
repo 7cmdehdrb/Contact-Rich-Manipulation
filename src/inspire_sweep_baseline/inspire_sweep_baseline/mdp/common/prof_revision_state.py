@@ -167,6 +167,13 @@ class AfterFinalFinalMotionState(ProfRevisionState):
             buffer[ids] = 0.
 
     def finish(self, center, goal, mean_force, contact, valid, hand, near_radius):
+        self._sweep(center, goal, contact, valid)
+        self.reach_distance.copy_((hand-center).norm(dim=-1))
+        excess = (self.reach_distance-near_radius).clamp_min(0.)
+        self.reach_delta.copy_(self.reach_excess-excess)
+        self.reach_excess.copy_(excess)
+
+    def _sweep(self, center, goal, contact, valid):
         anchor = self.history[self.cursor]
         motion, toward = center[:, :2]-anchor, goal[:, :2]-anchor
         anchor.copy_(center[:, :2])
@@ -192,7 +199,12 @@ class AfterFinalFinalMotionState(ProfRevisionState):
         self.precision_positive.copy_(self.weighted_delta.clamp_min(0.) * gate * self.effective_alignment)
         self.precision_retreat.copy_((-self.weighted_delta).clamp_min(0.))
         self.previous_distance.copy_(self.distance)
-        self.reach_distance.copy_((hand-center).norm(dim=-1))
-        excess = (self.reach_distance-near_radius).clamp_min(0.)
-        self.reach_delta.copy_(self.reach_excess-excess)
-        self.reach_excess.copy_(excess)
+
+
+class BottomMotionState(AfterFinalFinalMotionState):
+    """Sweep on the base under the tracked center, keep reach/metrics at the OBB."""
+
+    def _sweep(self, center, goal, contact, valid):
+        super()._sweep(self.bottom_xy, goal, contact, valid)
+        # previous_distance and history retain the bottom-frame values.
+        self.distance.copy_((goal[:, :2]-center[:, :2]).norm(dim=-1))

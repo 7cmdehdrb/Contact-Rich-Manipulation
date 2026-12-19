@@ -27,6 +27,7 @@ TARGET_KINDS = (
     '005_tomato_soup_can', '002_master_chef_can',
 )
 V1_OBJECT_KINDS = TARGET_KINDS + ('tumbler', 'oval_bottle')
+V4_OBJECT_KINDS = V1_OBJECT_KINDS + ('tumbler_easy', 'tumbler_medium', 'oval_bottle_easy', 'oval_bottle_medium')
 
 
 def resolve_seed(seed):
@@ -43,11 +44,14 @@ def configure_recording(cfg, target_kind, reuse_reset_cache=False):
         spawn = getattr(target, 'spawn', None)
         if spawn is None or not hasattr(spawn, 'kind_override'):
             raise ValueError('--target-kind requires a Revision/Prof-Final target spawner with kind_override')
-        if target_kind != 'random' and target_kind not in V1_OBJECT_KINDS:
+        if target_kind != 'random' and target_kind not in V4_OBJECT_KINDS:
             raise ValueError(f'Unsupported target kind: {target_kind}')
-        if target_kind in V1_OBJECT_KINDS[len(TARGET_KINDS):]:
-            if getattr(getattr(spawn, 'func', None), '__name__', '') != 'spawn_v1_objects':
-                raise ValueError(f'{target_kind} requires Final-Final-v1-Object')
+        spawner = getattr(getattr(spawn, 'func', None), '__name__', '')
+        if spawner != 'spawn_v4_objects':
+            if target_kind in V4_OBJECT_KINDS[len(V1_OBJECT_KINDS):]:
+                raise ValueError(f'{target_kind} requires Final-Final-v4')
+            if target_kind in V1_OBJECT_KINDS[len(TARGET_KINDS):] and spawner != 'spawn_v1_objects':
+                raise ValueError(f'{target_kind} requires Final-Final-v1-Object or v4')
         spawn.kind_override = None if target_kind == 'random' else target_kind
         changes['target_kind_override'] = spawn.kind_override
     if not reuse_reset_cache:
@@ -72,7 +76,7 @@ def object_metadata(raw):
         prim = stage.GetPrimAtPath('/World/envs/env_0/' + name)
         kind = prim.GetCustomDataByKey('revision_kind') if prim else None
         scale = prim.GetCustomDataByKey('revision_scale') if prim else None
-        metadata.append(dict(name=name, kind=V1_OBJECT_KINDS[int(kind)] if kind is not None else None,
+        metadata.append(dict(name=name, kind=V4_OBJECT_KINDS[int(kind)] if kind is not None else None,
                              scale=float(scale) if scale is not None else None))
     return metadata
 
@@ -108,7 +112,7 @@ def build_parser():
     parser.add_argument('--preview-only', action='store_true', help='Save one synchronized PNG per camera, no videos.')
     parser.add_argument('--seed', type=int, default=None,
                         help='Reproducible scene seed; omitted: draw a fresh seed for each run.')
-    parser.add_argument('--target-kind', choices=('native', 'random', *V1_OBJECT_KINDS), default='native',
+    parser.add_argument('--target-kind', choices=('native', 'random', *V4_OBJECT_KINDS), default='native',
                         help='Target shape for this run (Revision/Prof-Final spawner). Native preserves task settings; random chooses at scene creation.')
     parser.add_argument('--reuse-reset-cache', action='store_true',
                         help='Keep native certified-scene recovery and hand-pose reuse; may repeat layouts.')

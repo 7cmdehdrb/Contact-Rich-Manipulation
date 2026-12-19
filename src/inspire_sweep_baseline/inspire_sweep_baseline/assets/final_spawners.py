@@ -30,6 +30,30 @@ _OVAL_BOTTLE = (
 )
 
 
+def _widen_foot(profile, diameter, *, oval=False):
+    """Remap lower rings continuously up to the first maximum diameter (mm)."""
+    initial = profile[0][2]
+    maximum = max(row[2] for row in profile)
+    top = next(z for z, _, y in profile if y == maximum)
+    rings = []
+    for z, x, y in profile:
+        if z <= top:
+            y = diameter + (y - initial) * (maximum - diameter) / (maximum - initial)
+            if not oval:
+                x = y
+        rings.append((z, x, y))
+    return tuple(rings)
+
+
+V4_PROFILES = {
+    'tumbler': _TUMBLER, 'oval_bottle': _OVAL_BOTTLE,
+    'tumbler_easy': _widen_foot(_TUMBLER, 54),
+    'tumbler_medium': _widen_foot(_TUMBLER, 46),
+    'oval_bottle_easy': _widen_foot(_OVAL_BOTTLE, 38, oval=True),
+    'oval_bottle_medium': _widen_foot(_OVAL_BOTTLE, 32, oval=True),
+}
+
+
 def _elliptical_mesh(sections):
     """Loft closed, outward-facing rings in metres about the local Z axis."""
     n = PROFILE_RING_SIDES
@@ -58,12 +82,13 @@ def shelf_object_meshes(kind, cube_size=(0.08, 0.08, 0.08)):
         pieces.append(([(x * (ratio if z else 1), y * (ratio if z else 1), z + bottom)
                         for x, y, z in points], counts, indices))
 
-    if kind == 'tumbler':
-        pieces.append(_elliptical_mesh(_TUMBLER))
-    elif kind == 'oval_bottle':
-        # Keep the cap separate so the convex body ends at the shoulder.
-        pieces.append(_elliptical_mesh(_OVAL_BOTTLE[:13]))
-        pieces.append(_elliptical_mesh(_OVAL_BOTTLE[12:]))
+    if kind in V4_PROFILES:
+        rings = V4_PROFILES[kind]
+        if kind.startswith('oval_bottle'):
+            # Keep the cap separate so the convex body ends at the shoulder.
+            pieces.extend((_elliptical_mesh(rings[:13]), _elliptical_mesh(rings[12:])))
+        else:
+            pieces.append(_elliptical_mesh(rings))
     elif kind == 'cube':
         if len(cube_size) != 3 or not all(math.isfinite(v) and v > 0 for v in cube_size):
             raise ValueError('cube_size must contain three positive finite dimensions')

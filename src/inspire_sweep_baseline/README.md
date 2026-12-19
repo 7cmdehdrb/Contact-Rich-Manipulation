@@ -1,5 +1,7 @@
 # Inspire Sweep Baseline
 
+**Inspire-Sweep-After-Final-Final-v4**와 **v4-TiltRate**는 타겟 14종 전체의 밑면 이동을 보상한다. 초기 기울기 비용 강화와 TiltRate의 기울기 증가 속도 비용은 전도 취약 6종에 적용한다. [실행과 검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V4.md)
+
 **Final-Final-v1-Object**는 일반 v1을 상속한다. 좁은 굽 텀블러와 납작한 타원형 병을 타겟과 장애물에 추가하고 기존 17슬롯을 유지한다. [실행 및 물체 구성](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V1.md#object-파생-환경)
 
 **Inspire-Sweep-After-Final-Final-v1-Stablized**는 일반 v1의 물체와 Inspire 핸드에 접촉 실험 `g1_03`의 설정을 적용한다. [설정과 실행](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V1.md#stablized-파생-환경)

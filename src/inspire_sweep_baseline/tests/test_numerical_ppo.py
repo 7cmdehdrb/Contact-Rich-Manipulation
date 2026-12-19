@@ -122,11 +122,14 @@ def test_scalar_std_projection_preserves_checkpoint_key(safety):
     assert "distribution.std_param" in alg.save()["actor_state_dict"]
 
 
-def test_real_curriculum_runner_trains_loads_and_exports(safety, tmp_path):
+@pytest.mark.parametrize("recover", [False, True])
+def test_real_curriculum_runner_trains_loads_and_exports(safety, tmp_path, recover):
     module = importlib.import_module("inspire_sweep_baseline.agent.curriculum_runner")
     _, obs = make_algorithm()
 
     class Env:
+        retry_invalid_rollouts = recover
+        steps = resets = 0
         num_envs, num_actions, max_episode_length = 4, 2, 10
         device = "cpu"
         cfg = {}
@@ -143,7 +146,15 @@ def test_real_curriculum_runner_trains_loads_and_exports(safety, tmp_path):
         def set_learning_iteration(self, iteration):
             self.learning_iteration = iteration
 
+        def reset(self):
+            self.resets += 1
+            return obs, {}
+
         def step(self, actions):
+            self.steps += 1
+            if recover and self.steps in (3, 4):
+                bad = float('nan') if self.steps == 3 else 2e6
+                return obs, torch.full((4,), bad), torch.zeros(4, dtype=torch.long), {}
             return obs, -actions.square().sum(-1), torch.zeros(4, dtype=torch.long), {}
 
     config = {
@@ -157,7 +168,15 @@ def test_real_curriculum_runner_trains_loads_and_exports(safety, tmp_path):
     runner = module.CurriculumOnPolicyRunner(Env(), config)
     assert isinstance(runner.alg, safety.NumericalPPO)
     assert config["algorithm"]["class_name"] == "PPO"
+    if recover:
+        def reject_first_gradient(grad):
+            hook.remove()
+            return torch.full_like(grad, float('nan'))
+        hook = next(runner.alg.actor.parameters()).register_hook(reject_first_gradient)
     runner.learn(2)
+    assert runner.alg.completed_updates == 2 and runner.current_learning_iteration == 1
+    assert runner.env.unwrapped.resets == (3 if recover else 0)
+    assert runner.env.unwrapped.steps == (8 if recover else 4)
     runner.alg.optimizer.param_groups[0]["lr"] = 1e-5
     runner.save(str(tmp_path / "model.pt"))
     restored = module.CurriculumOnPolicyRunner(Env(), config)

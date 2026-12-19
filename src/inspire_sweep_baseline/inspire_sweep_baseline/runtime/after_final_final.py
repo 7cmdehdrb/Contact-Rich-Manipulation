@@ -5,7 +5,7 @@ import torch
 
 from ..mdp.common.prof_final_goal_spawn_layout import is_pull_direction
 from ..mdp.common.prof_revision_geometry import pull_finger_gap
-from ..mdp.common.prof_revision_state import ProfFinalGoalSpawnV6State
+from ..mdp.common.prof_revision_state import BottomMotionState, ProfFinalGoalSpawnV6State
 from .prof_final import ProfFinalGoalSpawnV5Env
 
 
@@ -138,7 +138,8 @@ class AfterFinalFinalV1Env(AfterFinalFinalV0Env):
                    for name in HAND_CONTACT_BODY_NAMES]
         self._motion_finger_sample = (torch.tensor(fingers, device=device),
                                       torch.zeros(count, dtype=torch.bool, device=device))
-        return AfterFinalFinalMotionState(count, device, cfg.sweep_precision_radius_m,
+        state_type = getattr(self, '_motion_state_type', AfterFinalFinalMotionState)
+        return state_type(count, device, cfg.sweep_precision_radius_m,
             cfg.sweep_precision_max_multiplier, cfg.sweep_alignment_power, cfg.sweep_motion_steps)
 
     def _additional_step_metrics(self):
@@ -327,3 +328,36 @@ class MotionMetrics:
         spawn = env._motion_spawn
         self.terminal.index_add_(0, 3*spawn.direction[ids]+spawn.region[ids],
                                  torch.where(done[:, None], values.nan_to_num(), 0.))
+
+
+class AfterFinalFinalV4Env(AfterFinalFinalV1Env):
+    """The original Fast lifecycle with a bottom reference for every target."""
+
+    _motion_state_type = BottomMotionState
+    retry_invalid_rollouts = True
+
+    def load_managers(self):
+        super().load_managers()
+        from ..mdp.termination_functions.prof_revision import _v4_profile_slots
+
+        self._profile_slots = _v4_profile_slots(self)
+        self._tilt_profiles = torch.zeros(self.num_envs, device=self.device, dtype=torch.bool)
+        for rows, cols, _ in self._profile_slots:
+            self._tilt_profiles[rows[cols == 0]] = True
+        self._base_height = torch.zeros_like(self._obb_target_pos_w)
+        self._stabilize_state.bottom_xy = torch.zeros_like(self._obb_target_pos_w[:, :2])
+
+    def _update_geometry(self, ids=None):
+        from isaaclab.utils.math import quat_apply
+
+        super()._update_geometry(ids)
+        bottom = self._stabilize_state.bottom_xy
+        if ids is not None:
+            # Resets are upright with arbitrary yaw. Project the *visible* center
+            # onto the local base plane, including non-origin and occluded assets.
+            self._base_height[ids, 2] = (self._obb_target_local_pos[ids, 2]
+                                         - self._revision_bounds_t[ids, 0, 0, 2])
+            bottom[ids] = self._obb_live_pos_w[ids, :2]
+        else:
+            quat = self.scene['object_collection'].data.object_link_quat_w[:, 0]
+            bottom.copy_(self._obb_live_pos_w[:, :2] - quat_apply(quat, self._base_height)[:, :2])

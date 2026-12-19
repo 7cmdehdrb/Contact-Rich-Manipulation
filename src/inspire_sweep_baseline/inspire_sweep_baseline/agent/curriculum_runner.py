@@ -67,6 +67,50 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
             self.alg.iteration_reader = lambda: self.env.unwrapped.learning_iteration
 
     def learn(self, num_learning_iterations, init_at_random_ep_len=False):
+        if getattr(self.env.unwrapped, "retry_invalid_rollouts", False) and not self.is_distributed:
+            return self._learn_with_recovery(num_learning_iterations, init_at_random_ep_len)
+        return self._learn_once(num_learning_iterations, init_at_random_ep_len)
+
+    def _learn_with_recovery(self, count, randomize):
+        """Retry rejected v4 rollouts on one device without advancing the curriculum."""
+        import torch
+        from rsl_rl.utils import check_nan
+        from .numerical_ppo import NumericalTrainingError
+
+        first = self.current_learning_iteration
+        completed = self.alg.completed_updates
+        while True:
+            remaining = first + count - self.current_learning_iteration
+            try:
+                return self._learn_once(remaining, randomize)
+            except (NumericalTrainingError, ValueError) as exc:
+                # RSL checks environment NaNs before NumericalPPO sees the transition.
+                # Do not catch arbitrary ValueErrors, invalid configuration or CUDA failures.
+                if not isinstance(exc, NumericalTrainingError):
+                    tb = exc.__traceback__
+                    while tb.tb_next:
+                        tb = tb.tb_next
+                    if tb.tb_frame.f_code is not check_nan.__code__:
+                        raise
+                    del tb
+                self.current_learning_iteration = first + self.alg.completed_updates - completed
+                print(f"[v4] Retrying rejected rollout {self.current_learning_iteration}: {exc}", flush=True)
+            # NumericalPPO.update has already restored actor, critic and optimizer
+            # on failed updates. Do not carry partial data into a new rollout.
+            self.alg.storage.clear()
+            self.alg.transition.clear()
+            self.alg.optimizer.zero_grad(set_to_none=True)
+            self.alg._observations = None
+            self.logger.ep_extras.clear()
+            self.logger.cur_reward_sum.zero_()
+            self.logger.cur_episode_length.zero_()
+            if self.logger.writer is not None:
+                self.logger.stop_logging_writer()
+            with torch.inference_mode():
+                self.env.unwrapped.set_learning_iteration(self.current_learning_iteration)
+                self.env.reset()
+
+    def _learn_once(self, num_learning_iterations, init_at_random_ep_len):
         self.env.begin(self.current_learning_iteration, self.cfg["num_steps_per_env"])
         try:
             return super().learn(num_learning_iterations, init_at_random_ep_len)
