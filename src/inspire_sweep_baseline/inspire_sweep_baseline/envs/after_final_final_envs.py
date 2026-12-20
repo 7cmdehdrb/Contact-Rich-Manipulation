@@ -4,7 +4,7 @@ import math
 from isaaclab.envs import ManagerBasedRLEnvCfg, ViewerCfg
 from isaaclab.utils import configclass
 
-from ..assets.revision_spawners import TunedRevisionRobotSpawnerCfg, spawn_v1_objects, spawn_v4_objects
+from ..assets.revision_spawners import TunedRevisionRobotSpawnerCfg, spawn_v1_objects, spawn_v4_objects, spawn_v5_objects
 from ..assets.scenes.prof_revision import ProfRevisionShortSceneCfg
 from ..mdp.actions.prof_revision import ProfRevisionActionsCfg
 from ..mdp.commands.prof_revision import ProfRevisionCommandsCfg
@@ -20,6 +20,7 @@ from ..mdp.observations.prof_final import (
 from ..mdp.common.prof_final_spawn_observer import observe_retryable_volume_batch
 from ..mdp.rewards.after_final_final import (
     AfterFinalFinalV0RewardsCfg, AfterFinalFinalV4RewardsCfg, AfterFinalFinalV4TiltRateRewardsCfg,
+    AfterFinalFinalV5RewardsCfg,
 )
 from ..mdp.termination_functions.prof_revision import profile_object_fall_or_tilt
 from ..mdp.terminations.prof_revision import ProfRevisionV0_3TerminationsCfg
@@ -285,3 +286,34 @@ class AfterFinalFinalV4EnvCfg(AfterFinalFinalV3EnvCfg):
 @configclass
 class AfterFinalFinalV4TiltRateEnvCfg(AfterFinalFinalV4EnvCfg):
     rewards: AfterFinalFinalV4TiltRateRewardsCfg = AfterFinalFinalV4TiltRateRewardsCfg()
+
+
+@configclass
+class AfterFinalFinalV5EnvCfg(AfterFinalFinalV4TiltRateEnvCfg):
+    """Twelve shared shapes and direction-independent reaching."""
+    rewards: AfterFinalFinalV5RewardsCfg = AfterFinalFinalV5RewardsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        for obj in self.scene.object_collection.rigid_objects.values():
+            obj.spawn.func = spawn_v5_objects
+
+
+@configclass
+class AfterFinalFinalV5WoTactileEnvCfg(AfterFinalFinalV5EnvCfg):
+    observations: ProfFinalWoTactileObservationsCfg = ProfFinalWoTactileObservationsCfg()
+
+
+@configclass
+class AfterFinalFinalV5WoFTEnvCfg(AfterFinalFinalV5EnvCfg):
+    observations: ProfFinalWoFTObservationsCfg = ProfFinalWoFTObservationsCfg()
+
+
+@configclass
+class AfterFinalFinalV5WoSensorEnvCfg(AfterFinalFinalV5EnvCfg):
+    observations: ProfFinalWoFTTactileObservationsCfg = ProfFinalWoFTTactileObservationsCfg()
+
+
+@configclass
+class AfterFinalFinalV5WoEncoderEnvCfg(AfterFinalFinalV5EnvCfg):
+    """Keep all observations. Only the actor and critic input layers change."""

@@ -97,3 +97,45 @@ class AfterFinalFinalV4PPORunnerCfg(AfterFinalFinalV3PPORunnerCfg):
 @configclass
 class AfterFinalFinalV4TiltRatePPORunnerCfg(AfterFinalFinalV4PPORunnerCfg):
     experiment_name = 'inspire_sweep_after_final_final_v4_tilt_rate'
+
+
+@configclass
+class AfterFinalFinalV5PPORunnerCfg(AfterFinalFinalV4TiltRatePPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v5'
+
+
+@configclass
+class AfterFinalFinalV5WoTactilePPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v4_wo_tactile'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 91
+
+
+@configclass
+class AfterFinalFinalV5WoFTPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v4_wo_ft'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 102
+
+
+@configclass
+class AfterFinalFinalV5WoSensorPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v4_wo_sensor'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor.raw_observation_dim = self.critic.raw_observation_dim = 85
+
+
+@configclass
+class AfterFinalFinalV5WoEncoderPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
+    experiment_name = 'inspire_sweep_after_final_final_v4_wo_encoder'
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actor = ProfFinalFlattenModelCfg(distribution_cfg=self.actor.distribution_cfg)
+        self.critic = ProfFinalFlattenModelCfg()

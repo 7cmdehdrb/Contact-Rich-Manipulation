@@ -78,6 +78,19 @@ def test_v4_recording(recorder, kind):
     assert target.kind_override == kind
 
 
+def test_v5_recording_uses_only_the_twelve_allowed_shapes(recorder):
+    cfg = config()
+    spawn = cfg.scene.object_collection.rigid_objects['mass_cylinder'].spawn
+    spawn.func = NS(__name__='spawn_v5_objects')
+    for name in recorder.V4_OBJECT_KINDS:
+        if name in ('tumbler', 'oval_bottle'):
+            with pytest.raises(ValueError, match='Hard'):
+                recorder.configure_recording(cfg, name)
+        else:
+            recorder.configure_recording(cfg, name)
+            assert spawn.kind_override == name
+
+
 @pytest.mark.parametrize('kind', ['tumbler', 'oval_bottle'])
 def test_extra_shapes_require_object_variant(recorder, kind):
     cfg = config()

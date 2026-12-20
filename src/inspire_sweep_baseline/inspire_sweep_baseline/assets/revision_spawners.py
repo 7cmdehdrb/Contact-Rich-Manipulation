@@ -37,6 +37,11 @@ REVISION_OBJECT_KINDS = (
 REVISION_OBJECT_NAMES = ("mass_cylinder", *(f"obstacle_{i}" for i in range(9)))
 V1_OBJECT_KINDS = REVISION_OBJECT_KINDS + ("tumbler", "oval_bottle")
 V4_OBJECT_KINDS = REVISION_OBJECT_KINDS + tuple(V4_PROFILES)
+V5_OBJECT_KINDS = REVISION_OBJECT_KINDS + tuple(
+    name for name in V4_PROFILES if name.endswith(("_easy", "_medium"))
+)
+# The compact v5 USD roster skips Hard, but the ring table uses the original v4 IDs.
+_V5_KIND_IDS = tuple(V4_OBJECT_KINDS.index(name) for name in V5_OBJECT_KINDS)
 _prototype_cache = None
 
 
@@ -221,6 +226,11 @@ def _prototypes(stage, cfg, kinds=REVISION_OBJECT_KINDS):
     return _prototype_cache
 
 
+def spawn_v5_objects(prim_path, cfg, translation=None, orientation=None, **kwargs):
+    """Use the same 12 non-Hard prototypes for the target and obstacles."""
+    return spawn_revision_objects(prim_path, cfg, translation, orientation, kinds=V5_OBJECT_KINDS, **kwargs)
+
+
 def spawn_v4_objects(prim_path, cfg, translation=None, orientation=None, **kwargs):
     """Share 14 prototypes across slots, with new profiles restricted to the target."""
     return spawn_revision_objects(prim_path, cfg, translation, orientation, kinds=V4_OBJECT_KINDS, **kwargs)
@@ -247,7 +257,9 @@ def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, *
     if not parents:
         raise RuntimeError(f"No environment prims match {parent_expr}")
     prototypes = _prototypes(stage, cfg, kinds)
-    if kinds == V4_OBJECT_KINDS and name.startswith("obstacle_"):
+    v5 = kinds == V5_OBJECT_KINDS
+    obstacle = name.startswith("obstacle_")
+    if kinds == V4_OBJECT_KINDS and obstacle:
         # V1 is a prefix: retain obstacle IDs, rotation and override checks.
         kinds = V1_OBJECT_KINDS
     paths = [f"{parent}/{name}" for parent in parents]
@@ -256,9 +268,8 @@ def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, *
     # not shift the scale or obstacle random streams.
     if cfg.kind_override is not None:
         choices = [kinds.index(cfg.kind_override)] * len(paths)
-    elif kinds == V1_OBJECT_KINDS and name.startswith("obstacle_"):
-        # All ten kinds once, six twice. Rotate duplicates across numeric env IDs
-        # so no shape is preferred by the existing uniform slot sampler.
+    elif obstacle and (v5 or kinds == V1_OBJECT_KINDS):
+        # Each kind once, then rotate the remaining duplicates across environments.
         slot = int(name.removeprefix("obstacle_"))
         choices = [(int(parent.rsplit("/env_", 1)[1]) + slot) % len(kinds) for parent in parents]
     scales = [random.uniform(*cfg.scale_range) for _ in paths]
@@ -295,9 +306,10 @@ def spawn_revision_objects(prim_path, cfg, translation=None, orientation=None, *
             bindingStrength=UsdShade.Tokens.strongerThanDescendants, materialPurpose="physics",
         )
         bound = prototypes["bounds"][kind] * scale
-        root.SetCustomDataByKey("revision_kind", kind)
+        kind_id = _V5_KIND_IDS[kind] if v5 else kind
+        root.SetCustomDataByKey("revision_kind", kind_id)
         root.SetCustomDataByKey("revision_scale", scale)
-        prototypes["metadata"][path] = (kind, scale, bound)
+        prototypes["metadata"][path] = (kind_id, scale, bound)
     carb.settings.get_settings().set_bool("/isaaclab/spawn/multi_assets", True)
     return stage.GetPrimAtPath(paths[0])
 

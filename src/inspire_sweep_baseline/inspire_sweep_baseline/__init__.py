@@ -2415,3 +2415,22 @@ for _suffix, _variant in (('', ''), ('-TiltRate', 'TiltRate')):
             'rsl_rl_cfg_entry_point': f'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV4{_variant}PPORunnerCfg',
         },
     )
+
+
+# The four v4-wo_* public names are comparison runs of the v5 task.
+for _version, _variant in (
+    ('v5', ''),
+    ('v4-wo_Tactile', 'WoTactile'),
+    ('v4-wo_FT', 'WoFT'),
+    ('v4-wo_Sensor', 'WoSensor'),
+    ('v4-wo_Encoder', 'WoEncoder'),
+):
+    gym.register(
+        id=f'Inspire-Sweep-After-Final-Final-{_version}',
+        entry_point='inspire_sweep_baseline.runtime.after_final_final:AfterFinalFinalV4Env',
+        disable_env_checker=True,
+        kwargs={
+            'env_cfg_entry_point': f'inspire_sweep_baseline.envs.after_final_final_envs:AfterFinalFinalV5{_variant}EnvCfg',
+            'rsl_rl_cfg_entry_point': f'inspire_sweep_baseline.agent.after_final_final_ppo_cfg:AfterFinalFinalV5{_variant}PPORunnerCfg',
+        },
+    )

@@ -47,7 +47,10 @@ def configure_recording(cfg, target_kind, reuse_reset_cache=False):
         if target_kind != 'random' and target_kind not in V4_OBJECT_KINDS:
             raise ValueError(f'Unsupported target kind: {target_kind}')
         spawner = getattr(getattr(spawn, 'func', None), '__name__', '')
-        if spawner != 'spawn_v4_objects':
+        if spawner == 'spawn_v5_objects':
+            if target_kind in V1_OBJECT_KINDS[len(TARGET_KINDS):]:
+                raise ValueError(f'{target_kind} is a Hard shape excluded from the v5 pool')
+        elif spawner != 'spawn_v4_objects':
             if target_kind in V4_OBJECT_KINDS[len(V1_OBJECT_KINDS):]:
                 raise ValueError(f'{target_kind} requires Final-Final-v4')
             if target_kind in V1_OBJECT_KINDS[len(TARGET_KINDS):] and spawner != 'spawn_v1_objects':

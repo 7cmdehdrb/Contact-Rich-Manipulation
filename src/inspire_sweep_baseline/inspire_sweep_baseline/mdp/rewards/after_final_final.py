@@ -5,7 +5,7 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.utils import configclass
 
 from ..reward_functions.after_final_final import direction_reaching, pull_finger_reaching, early_target_tilt, target_tilt_rate
-from ..reward_functions.prof_revision import formation_sweep_progress, precision_sweep_retreat, pull_shelf_failure
+from ..reward_functions.prof_revision import formation_sweep_progress, precision_sweep_retreat, pull_shelf_failure, reaching
 from .prof_final_goal_spawn import ProfFinalGoalSpawnV7RewardsCfg
 
 
@@ -29,3 +29,10 @@ class AfterFinalFinalV4RewardsCfg(AfterFinalFinalV0RewardsCfg):
 @configclass
 class AfterFinalFinalV4TiltRateRewardsCfg(AfterFinalFinalV4RewardsCfg):
     target_tilt_rate = RewTerm(func=target_tilt_rate, weight=-3., params=dict(free_rate=1.5, full_rate=3.))
+
+
+@configclass
+class AfterFinalFinalV5RewardsCfg(AfterFinalFinalV4TiltRateRewardsCfg):
+    """Use the same EEF approach reward for every direction."""
+    reaching = RewTerm(func=reaching, weight=9.8)
+    finger_reaching = None
