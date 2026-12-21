@@ -15,6 +15,9 @@ include = ["inspire_sweep_baseline*"]
 [tool.setuptools.package-data]
 inspire_sweep_baseline = [
   "assets/*.md", "assets/*.txt",
+  "assets/data/Collected_speedrack_shape/*.usd",
+  "assets/data/Collected_speedrack_shape/**/*.mdl",
+  "assets/data/Collected_speedrack_shape/**/*.png",
   "assets/data/ur5e_inspire_usd/*.usd",
   "assets/data/ur5e_inspire_usd/*.yaml",
   "assets/data/ur5e_inspire_usd/configuration/*.usd",

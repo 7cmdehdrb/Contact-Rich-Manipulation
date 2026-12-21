@@ -1,5 +1,10 @@
 # Asset origins
 
+- `data/Collected_speedrack_shape/` contains the unmodified shelf USD, two MDL
+  materials and six textures from
+  `omniverse://192.168.0.13/Library/Shelf/Arena/Collected_speedrack_shape/`.
+  Git LFS stores the nine files with their original relative paths. The
+  materials use Isaac Sim's built-in `OmniPBR` module.
 - `data/ur5e_inspire_usd/` is an unchanged copy of the workspace's preconverted
   UR5e/Inspire asset. All four referenced configuration USD layers are included;
   meshes and tactile pad geometry are embedded in those layers. The conversion

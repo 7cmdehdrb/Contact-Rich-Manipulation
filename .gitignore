@@ -108,6 +108,7 @@ dkms.conf
 # Portable Network Graphics
 *.png
 !docs/img/*.png
+!/src/inspire_sweep_baseline/inspire_sweep_baseline/assets/data/Collected_speedrack_shape/**/*.png
 
 # Animated Portable Network Graphics
 *.apng

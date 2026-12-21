@@ -432,7 +432,7 @@ Final v1의 3000·9500 checkpoint 보상 내부 분해와 동일 seed·커리큘
 
 `scripts/play.py`와 `scripts/train.py`는 Windows + Isaac Sim 5.1에서 D3D12를 기본 사용한다. Isaac Lab experience가 Vulkan을 켜면 일부 NVIDIA 드라이버에서 환경 생성 전에 `rtx.scenedb.plugin.dll` 접근 위반으로 종료되기 때문이다. 별도 옵션 없이 기존 실행 명령을 사용하면 된다. 명시한 `--kit_args`의 렌더러 선택은 우선하며 Linux와 다른 Isaac Sim 버전은 변경하지 않는다.
 
-다른 실행기에서 동일 증상을 확인할 때는 `--kit_args="--/app/vulkan=false"`를 전달한다. 기본 선반 서버 `omniverse://192.168.0.13`는 이 PC에서 VPN 연결이 필요하다. [진단·검증 기록](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-10-24_windows_vulkan_startup.md).
+다른 실행기에서 동일 증상을 확인할 때는 `--kit_args="--/app/vulkan=false"`를 전달한다. VPN으로 선반 서버에 연결할 수 없는 PC에서는 [로컬 선반](#선반-자산)을 자동으로 사용한다. [진단·검증 기록](../../example/Contact-Rich-Manipulation-Context/02_implementation/logs/2026-10-24_windows_vulkan_startup.md).
 
 ## Fusion 계열 학습의 수치 안정성
 
@@ -568,7 +568,20 @@ PPO는 기존 설정을 유지한다: Actor/Critic MLP `[256, 128, 64]`, ELU, �
 
 학습 로그는 `logs/rsl_rl/inspire_sweep_baseline/<timestamp>_<run_name>`에 저장된다. 녹화는 해당 체크포인트 디렉터리의 `videos/play`에 저장된다.
 
-로봇 USD는 패키지 내부에 포함하고 물체는 절차적으로 생성한다. 선반 USD는 기존과 동일한 외부 에셋을 사용한다. 기본 주소는 `omniverse://192.168.0.13/Library/Shelf/Arena/Collected_speedrack_shape/speedrack_shape.usd`이며, 다른 컴퓨터에서는 `INSPIRE_SWEEP_SHELF_USD_PATH` 또는 `INSPIRE_SWEEP_ASSET_ROOT`를 설정한다. 기존 `SWEEP_POLICY_SHELF_USD_PATH`/`SWEEP_POLICY_ASSET_ROOT`도 경로 설정값으로 사용할 수 있다.
+## 선반 자산
+
+v5와 같은 [공통 선반 경로](inspire_sweep_baseline/assets/paths.py)를 사용하는 환경은 장면 설정을 만들 때 `omniverse://192.168.0.13/Library/Shelf/Arena/Collected_speedrack_shape/speedrack_shape.usd`를 한 번 확인한다. 5초 안에 읽지 못하면 경고와 함께 [패키지 사본](inspire_sweep_baseline/assets/data/Collected_speedrack_shape/)을 사용한다. 학습 명령은 그대로다.
+
+실험실 네트워크 밖에서 사용하려면 저장소에 접근할 수 있을 때 Git LFS를 설치하고 저장소 루트에서 다음 명령을 실행한다. 패키지를 빌드할 때도 먼저 USD 1개, MDL 2개와 PNG 6개를 받아 둔다.
+
+```bash
+git lfs install
+git lfs pull
+```
+
+다른 선반을 명시하려면 `INSPIRE_SWEEP_SHELF_USD_PATH`, `SWEEP_POLICY_SHELF_USD_PATH`, `INSPIRE_SWEEP_ASSET_ROOT`, `SWEEP_POLICY_ASSET_ROOT` 순서로 첫 번째 설정값을 사용한다. 루트에는 `Arena/Collected_speedrack_shape/speedrack_shape.usd`를 붙인다. 지정한 경로가 기본 주소와 다르면 그대로 사용한다.
+
+이 사본은 실험실 선반만 포함한다. 인터넷도 차단된 PC에서는 Isaac Sim의 기본 바닥, YCB 물체, 좌표축 등 공개 자산도 로컬에서 사용할 수 있도록 준비해야 한다.
 
 ## 코드 위치
 

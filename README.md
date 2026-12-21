@@ -48,7 +48,7 @@ grad/
 
 과거 패키지는 [보관 안내](src/trash/README.md)를 따른다. 활성 Axia80 실험은
 보관된 UR Description의 xacro/mesh를 읽기 전용으로 사용한다. Baseline 로봇 USD는
-패키지 내부에 포함하며 선반 USD 경로는 별도로 설정한다.
+패키지 내부에 포함하며 선반은 Omniverse를 우선 조회하고 연결되지 않으면 패키지의 사본을 사용한다.
 
 ## 문서를 저장하는 기준
 
@@ -94,7 +94,8 @@ UR Description의 현재 경로는 `src/trash/Universal_Robots_ROS2_Description`
   --num_envs 1 --checkpoint "<checkpoint.pt>"
 ```
 
-선반 자산은 접근 가능한 USD를 `INSPIRE_SWEEP_SHELF_USD_PATH`로 지정할 수 있다.
+실험실 네트워크 밖에서 학습할 PC는 저장소에 접근할 수 있을 때 Git LFS를 설치하고
+`git lfs pull`로 [선반 USD와 재질](src/inspire_sweep_baseline/README.md#선반-자산)을 받아 둔다.
 체크포인트는 사용자가 선택한 학습 결과를 지정한다.
 Axia80의 실행 옵션과 판정 기준은 [패키지 안내](src/axia80_feasibility/README.md)에 있다.
 
