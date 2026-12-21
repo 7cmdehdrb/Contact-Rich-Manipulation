@@ -128,3 +128,11 @@ Isaac Sim에서의 실제 학습·재생 검증은 구분해 기록한다.
 
 
 [링크](example/Contact-Rich-Manipulation-Context/02_implementation/environments/PROF_REVISION_FAMILY.md)
+
+
+```bash
+git lfs install
+git pull origin main
+git submodule update --init --recursive
+git lfs pull
+```
