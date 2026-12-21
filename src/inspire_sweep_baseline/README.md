@@ -1,6 +1,6 @@
 # Inspire Sweep Baseline
 
-**Inspire-Sweep-After-Final-Final-v5**는 v4-TiltRate를 상속해 타겟과 장애물에 공통 12종을 쓰고 네 방향 모두 Reaching 9.8을 적용한다. `v4-wo_Tactile`, `v4-wo_FT`, `v4-wo_Sensor`, `v4-wo_Encoder`는 v5에서 각각 관측 구성을 바꾼 비교군이다. [전체 ID와 입력 차원](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V5.md)
+**Inspire-Sweep-After-Final-Final-v5**는 v4-TiltRate를 상속해 타겟과 장애물에 공통 12종을 쓰고 네 방향 모두 Reaching 9.8을 적용한다. `v5-wo_Tactile`, `v5-wo_FT`, `v5-wo_Sensor`, `v5-wo_Encoder`는 v5에서 각각 관측 구성을 바꾼 비교군이다. [전체 ID와 입력 차원](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V5.md)
 
 **Inspire-Sweep-After-Final-Final-v4**와 **v4-TiltRate**는 타겟 14종 전체의 밑면 이동을 보상한다. 초기 기울기 비용 강화와 TiltRate의 기울기 증가 속도 비용은 전도 취약 6종에 적용한다. [실행과 검증](../../example/Contact-Rich-Manipulation-Context/02_implementation/environments/AFTER_FINAL_FINAL_V4.md)
 

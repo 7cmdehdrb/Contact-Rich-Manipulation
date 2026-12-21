@@ -106,7 +106,7 @@ class AfterFinalFinalV5PPORunnerCfg(AfterFinalFinalV4TiltRatePPORunnerCfg):
 
 @configclass
 class AfterFinalFinalV5WoTactilePPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
-    experiment_name = 'inspire_sweep_after_final_final_v4_wo_tactile'
+    experiment_name = 'inspire_sweep_after_final_final_v5_wo_tactile'
 
     def __post_init__(self):
         super().__post_init__()
@@ -115,7 +115,7 @@ class AfterFinalFinalV5WoTactilePPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
 
 @configclass
 class AfterFinalFinalV5WoFTPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
-    experiment_name = 'inspire_sweep_after_final_final_v4_wo_ft'
+    experiment_name = 'inspire_sweep_after_final_final_v5_wo_ft'
 
     def __post_init__(self):
         super().__post_init__()
@@ -124,7 +124,7 @@ class AfterFinalFinalV5WoFTPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
 
 @configclass
 class AfterFinalFinalV5WoSensorPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
-    experiment_name = 'inspire_sweep_after_final_final_v4_wo_sensor'
+    experiment_name = 'inspire_sweep_after_final_final_v5_wo_sensor'
 
     def __post_init__(self):
         super().__post_init__()
@@ -133,7 +133,7 @@ class AfterFinalFinalV5WoSensorPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
 
 @configclass
 class AfterFinalFinalV5WoEncoderPPORunnerCfg(AfterFinalFinalV5PPORunnerCfg):
-    experiment_name = 'inspire_sweep_after_final_final_v4_wo_encoder'
+    experiment_name = 'inspire_sweep_after_final_final_v5_wo_encoder'
 
     def __post_init__(self):
         super().__post_init__()

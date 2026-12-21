@@ -2417,13 +2417,13 @@ for _suffix, _variant in (('', ''), ('-TiltRate', 'TiltRate')):
     )
 
 
-# The four v4-wo_* public names are comparison runs of the v5 task.
+# Final-Final v5 and its four observation ablations.
 for _version, _variant in (
     ('v5', ''),
-    ('v4-wo_Tactile', 'WoTactile'),
-    ('v4-wo_FT', 'WoFT'),
-    ('v4-wo_Sensor', 'WoSensor'),
-    ('v4-wo_Encoder', 'WoEncoder'),
+    ('v5-wo_Tactile', 'WoTactile'),
+    ('v5-wo_FT', 'WoFT'),
+    ('v5-wo_Sensor', 'WoSensor'),
+    ('v5-wo_Encoder', 'WoEncoder'),
 ):
     gym.register(
         id=f'Inspire-Sweep-After-Final-Final-{_version}',

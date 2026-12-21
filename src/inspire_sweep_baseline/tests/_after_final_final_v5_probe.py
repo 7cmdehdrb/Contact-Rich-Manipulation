@@ -23,10 +23,10 @@ def check_tasks():
     seen = set()
     for suffix, tactile, wrench, raw in (
         ('v5', True, True, False),
-        ('v4-wo_Tactile', False, True, False),
-        ('v4-wo_FT', True, False, False),
-        ('v4-wo_Sensor', False, False, False),
-        ('v4-wo_Encoder', True, True, True),
+        ('v5-wo_Tactile', False, True, False),
+        ('v5-wo_FT', True, False, False),
+        ('v5-wo_Sensor', False, False, False),
+        ('v5-wo_Encoder', True, True, True),
     ):
         task = prefix + suffix
         assert gym.spec(task).entry_point == f'{AfterFinalFinalV4Env.__module__}:AfterFinalFinalV4Env'
@@ -38,6 +38,7 @@ def check_tasks():
         assert (cfg.observations.policy.tactile is not None) == tactile
         assert (cfg.observations.policy.wrist_wrench is not None) == wrench
         run = load_cfg_from_registry(task, 'rsl_rl_cfg_entry_point')
+        assert run.experiment_name == 'inspire_sweep_after_final_final_' + suffix.lower().replace('-', '_')
         assert run.experiment_name not in seen
         seen.add(run.experiment_name)
         params = handle_deprecated_rsl_rl_cfg(run, metadata.version('rsl-rl-lib')).to_dict()
